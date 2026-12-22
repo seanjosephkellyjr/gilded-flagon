@@ -1,0 +1,29 @@
+{
+  "name": "gilded-flagon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Gilded Flagon — a pixel-art medieval tavern-keeper idle game that keeps earning while you work in OpenChamber.",
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": { "openchamber": ">=2.10.0" },
+    "id": "gilded-flagon",
+    "name": "The Gilded Flagon",
+    "icon": "icon.svg",
+    "contributes": {
+      "panel": { "entry": "panel/index.html", "mobile": true },
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "permissions": { "exec": ["git", "gh"] }
+      },
+      "statusSection": {
+        "source": { "path": "/status", "interval": 5000 },
+        "title": "The Gilded Flagon"
+      }
+    }
+  },
+  "dependencies": {
+    "@openchamber/sdk": "2.10.0"
+  }
+}

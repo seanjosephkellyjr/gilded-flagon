@@ -1,0 +1,1302 @@
+{
+  "format": 1,
+  "px": 16,
+  "assets": [
+    {
+      "name": "bg.era.crossroads",
+      "file": "bg/era-crossroads.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.dragon-roost",
+      "file": "bg/era-dragon-roost.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.elven-wood",
+      "file": "bg/era-elven-wood.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.market-town",
+      "file": "bg/era-market-town.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.mountain-pass",
+      "file": "bg/era-mountain-pass.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.port-city",
+      "file": "bg/era-port-city.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "bg.era.royal-capital",
+      "file": "bg/era-royal-capital.png",
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "frames": 1,
+      "frameW": 320,
+      "frameH": 180,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "dec.barrel",
+      "file": "sprites/decor.png",
+      "x": 48,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.cat",
+      "file": "sprites/decor.png",
+      "x": 32,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.chandelier",
+      "file": "sprites/decor.png",
+      "x": 48,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.fern",
+      "file": "sprites/decor.png",
+      "x": 16,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.fireplace",
+      "file": "sprites/decor.png",
+      "x": 0,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.flower-box",
+      "file": "sprites/decor.png",
+      "x": 16,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.harp",
+      "file": "sprites/decor.png",
+      "x": 16,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.lantern",
+      "file": "sprites/decor.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.sign",
+      "file": "sprites/decor.png",
+      "x": 0,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "dec.tapestry",
+      "file": "sprites/decor.png",
+      "x": 32,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "facade.stage1",
+      "file": "sprites/facades.png",
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 96,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 96,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "facade.stage2",
+      "file": "sprites/facades.png",
+      "x": 96,
+      "y": 0,
+      "w": 96,
+      "h": 96,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 96,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "facade.stage3",
+      "file": "sprites/facades.png",
+      "x": 192,
+      "y": 0,
+      "w": 96,
+      "h": 96,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 96,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "facade.stage4",
+      "file": "sprites/facades.png",
+      "x": 288,
+      "y": 0,
+      "w": 96,
+      "h": 96,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 96,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "facade.stage5",
+      "file": "sprites/facades.png",
+      "x": 384,
+      "y": 0,
+      "w": 96,
+      "h": 96,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 96,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "fx.coin-burst",
+      "file": "sprites/fx.png",
+      "x": 0,
+      "y": 64,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "fx.heart-float",
+      "file": "sprites/fx.png",
+      "x": 0,
+      "y": 128,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "fx.smoke",
+      "file": "sprites/fx.png",
+      "x": 0,
+      "y": 256,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "fx.sparkle",
+      "file": "sprites/fx.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "fx.zzz",
+      "file": "sprites/fx.png",
+      "x": 0,
+      "y": 192,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "golden.flagon",
+      "file": "sprites/golden.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "golden.shimmer",
+      "file": "sprites/golden.png",
+      "x": 0,
+      "y": 16,
+      "w": 16,
+      "h": 64,
+      "frames": 4,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 6,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.ale",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.banner",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 80,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.bread",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.cake",
+      "file": "sprites/icons.png",
+      "x": 48,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.chest",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 80,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.coin1",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.coin2",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.coin3",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.coin4",
+      "file": "sprites/icons.png",
+      "x": 48,
+      "y": 0,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.crown",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.fish",
+      "file": "sprites/icons.png",
+      "x": 48,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.gem",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.hammer",
+      "file": "sprites/icons.png",
+      "x": 48,
+      "y": 64,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.heart",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 64,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.key",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 64,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.mead",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.pie",
+      "file": "sprites/icons.png",
+      "x": 16,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.potion",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.roast",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 32,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.scroll",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 80,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.star",
+      "file": "sprites/icons.png",
+      "x": 32,
+      "y": 64,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.stew",
+      "file": "sprites/icons.png",
+      "x": 48,
+      "y": 16,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "icon.wine",
+      "file": "sprites/icons.png",
+      "x": 0,
+      "y": 48,
+      "w": 16,
+      "h": 16,
+      "frames": 1,
+      "frameW": 16,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "patron.bard",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 528,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.dwarf",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 384,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.elf",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 336,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.ghost",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 480,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.goblin",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 432,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.guard",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 96,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.king",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 240,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.merchant",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 48,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.monk",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 192,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.noble",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 144,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.peasant",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "patron.wizard",
+      "file": "sprites/patrons.png",
+      "x": 0,
+      "y": 288,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.alchemist",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 432,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.bard",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 192,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.barkeep",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 0,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.brewer",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 144,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.chambermaid",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 288,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.cook",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 96,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.jester",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 336,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.master-chef",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 384,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.stable-hand",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 240,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "staff.wench",
+      "file": "sprites/staff.png",
+      "x": 0,
+      "y": 48,
+      "w": 16,
+      "h": 48,
+      "frames": 2,
+      "frameW": 16,
+      "frameH": 24,
+      "fps": 2,
+      "anchor": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "name": "ui.bar-gold",
+      "file": "ui/bar-gold.png",
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 16,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.bar-wood",
+      "file": "ui/bar-wood.png",
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 16,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 16,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.button-normal",
+      "file": "ui/button.png",
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 20,
+      "frames": 1,
+      "frameW": 64,
+      "frameH": 20,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.button-pressed",
+      "file": "ui/button.png",
+      "x": 0,
+      "y": 20,
+      "w": 64,
+      "h": 20,
+      "frames": 1,
+      "frameW": 64,
+      "frameH": 20,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.oak-frame",
+      "file": "ui/oak-frame.png",
+      "x": 0,
+      "y": 0,
+      "w": 48,
+      "h": 48,
+      "frames": 1,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.parchment",
+      "file": "ui/parchment.png",
+      "x": 0,
+      "y": 0,
+      "w": 48,
+      "h": 48,
+      "frames": 1,
+      "frameW": 48,
+      "frameH": 48,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ui.ribbon",
+      "file": "ui/ribbon.png",
+      "x": 0,
+      "y": 0,
+      "w": 96,
+      "h": 24,
+      "frames": 1,
+      "frameW": 96,
+      "frameH": 24,
+      "fps": 1,
+      "anchor": [
+        0,
+        0
+      ]
+    }
+  ]
+}
