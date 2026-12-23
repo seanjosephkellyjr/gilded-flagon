@@ -43,7 +43,7 @@ export function buildStatusRows(
   });
   rows.push({
     kind: "line", id: "mood", label: "Mood", dot: mood >= 70 ? "success" : mood >= 40 ? "warning" : "error",
-    value: `${mood}% · ${patrons(state, now)} patrons`,
+    value: `${mood}% · ${patrons(state)} patrons`,
     content: { kind: "bar", value: mood },
   });
 

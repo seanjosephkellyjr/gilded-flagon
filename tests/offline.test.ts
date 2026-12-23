@@ -39,7 +39,7 @@ describe("offline-first gameplay (network dead)", () => {
     const t1 = tick(s, T0 + 60_000, { online: true, rng });
     s = t1.state;
     expect(s.coins).toBeGreaterThan(500_000);
-    r = applyAction(s, T0 + 60_000, { type: "tap", x: 1, y: 1 });
+    r = applyAction(s, T0 + 60_000, { type: "tap" });
     expect(r.result.ok).toBe(true); s = r.state;
     expect(s.coins).toBeGreaterThan(t1.state.coins);
     expect(s.tipPool).toBeGreaterThan(0);
@@ -60,7 +60,7 @@ describe("offline-first gameplay (network dead)", () => {
     s = { ...s, coins: 1_000_000, chapterLifetime: 0 };
     r = applyAction(s, T0 + 61_000, { type: "sendTip", login: "bob" });
     expect(r.result.ok).toBe(true); s = r.state;
-    const tipId = String(r.result.amount !== undefined ? (r.result as { id: string }).id : "");
+    const tipId = String(r.result.amount !== undefined ? (r.result as unknown as { id: string }).id : "");
     expect(tipId).toBeTruthy();
     r = applyAction(s, T0 + 62_000, { type: "sendAle", login: "bob" });
     expect(r.result.ok).toBe(true); s = r.state;
@@ -198,10 +198,10 @@ describe("village queue flush", () => {
     const aleFiles = [...fr.files.keys()].filter((p) => p.startsWith("village/gifts/alice/"));
     expect(tipFiles.length).toBe(1);
     expect(aleFiles.length).toBe(1);
-    const tipDoc = JSON.parse(fr.files.get(tipFiles[0]) as string);
+    const tipDoc = JSON.parse(fr.files.get(tipFiles[0]!) as string);
     expect(tipDoc.from).toBe("seanjosephkellyjr");
     expect(tipDoc.coins).toBeGreaterThan(0);
-    const aleDoc = JSON.parse(fr.files.get(aleFiles[0]) as string);
+    const aleDoc = JSON.parse(fr.files.get(aleFiles[0]!) as string);
     expect(aleDoc.from).toBe("seanjosephkellyjr");
 
     // The festival merge preserved existing contributions and added ours once.
@@ -235,7 +235,7 @@ describe("village queue flush", () => {
       contributions: { mallory: 700, "seanjosephkellyjr": 100 },
     }));
     const deps = fakeDeps(repo, fr);
-    const base = mergeFestival({ weekStart: 0, target: 0, contributions: {} }, "x", 1);
+    const base = mergeFestival({ v: 1, weekStart: 0, target: 0, contributions: {} }, "x", 1);
     void base;
     const s0 = createState(T0, fixedRng(9));
     const s = {

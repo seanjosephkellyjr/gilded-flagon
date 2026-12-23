@@ -126,7 +126,7 @@ async function mergeFestivalAndPut(
   const week = festivalWeekIndex(now);
   let doc = await fetchFile<FestivalDoc>(deps, repo, "village/world/festival.json");
   if (!doc || doc.weekStart !== festivalWeekStart(week)) {
-    doc = { weekStart: festivalWeekStart(week), target: festivalTarget(week), contributions: {} };
+    doc = { v: 1, weekStart: festivalWeekStart(week), target: festivalTarget(week), contributions: {} };
   }
   const merged = mergeFestival(doc, me, coins);
   await putFile(deps, repo, "village/world/festival.json", merged, `festival +${coins} from ${me}`);
@@ -204,10 +204,10 @@ export async function syncVillage(
             }
           }
         } else {
-          const r = applyTips(s, docs as TipFile[], now);
+          const r = applyTips(s, docs as unknown as TipFile[], now);
           s = r.state;
           collectedTips = r.collected.length;
-          if (r.collected.length) reapply.push((cur) => applyTips(cur, docs as TipFile[], now).state);
+          if (r.collected.length) reapply.push((cur) => applyTips(cur, docs as unknown as TipFile[], now).state);
           for (const t of r.collected) {
             const entry = byId.get(t.id);
             if (entry?.sha) {

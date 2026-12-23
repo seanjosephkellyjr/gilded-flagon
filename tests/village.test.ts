@@ -1,5 +1,5 @@
 // Village tests: festival merge, gift collect idempotency, summary shape, tips.
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
   createState, applyGifts, mergeFestival, festivalTarget, festivalWeekIndex,
   buildSummary, applyTips, fmtTipAmount, K, applyAction,

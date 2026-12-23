@@ -23,7 +23,7 @@ function setup(mk: (s: GameState) => GameState = (s) => s): GameState {
 }
 
 describe("staff cost curve (1.15^owned)", () => {
-  const barkeep = STAFF[0];
+  const barkeep = STAFF[0]!;
   test("first hire costs base", () => {
     expect(staffCost(barkeep, 0, 1)).toBe(15);
   });
@@ -43,7 +43,7 @@ describe("staff cost curve (1.15^owned)", () => {
     expect(b / a).toBeCloseTo(1.15, 1);
   });
   test("upgrade cost = base * growth^level", () => {
-    const hearth = UPGRADES[0];
+    const hearth = UPGRADES[0]!;
     expect(upgradeCost(hearth, 0)).toBe(500);
     expect(upgradeCost(hearth, 3)).toBe(Math.ceil(500 * 27));
   });
@@ -194,7 +194,7 @@ describe("taps and tips", () => {
     s = r.state;
     s = applyAction(s, T0, { type: "buyUpgrade", id: "sign" }).state;
     r = applyAction(s, T0, { type: "tap" });
-    expect(tapValue(s)).toBeCloseTo(3, 2); // 1 base + 1 sign tip + 5% of doubled cps (20/s)
+    expect(tapValue(s, T0)).toBeCloseTo(3, 2); // 1 base + 1 sign tip + 5% of doubled cps (20/s)
     expect(r.state.counts.taps).toBe(2);
   });
   test("tip pool accrues per patron and collects to coins", () => {
