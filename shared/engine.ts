@@ -98,6 +98,11 @@ const dayKey = (t: number) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+// A remote-supplied value must never poison the ledger: finite, non-negative, else 0.
+export const safeNum = (v: unknown): number => {
+  const x = Number(v);
+  return Number.isFinite(x) && x >= 0 ? x : 0;
+};
 // Calendar day before t, computed at local noon so DST shifts cannot skip it.
 const dayKeyYesterday = (t: number) => {
   const d = new Date(t);
@@ -224,7 +229,14 @@ export type FestivalDoc = { v: number; weekStart: number; target: number; contri
 export function mergeFestival(doc: FestivalDoc, login: string, coins: number): FestivalDoc {
   return {
     ...doc,
-    contributions: { ...doc.contributions, [login]: Math.round(((doc.contributions[login] ?? 0) + coins) * 100) / 100 },
+    target: safeNum(doc.target),
+    ...(() => {
+      // Remote contributions are untrusted: sanitize every stored value on merge.
+      const clean: Record<string, number> = {};
+      for (const [k, v] of Object.entries(doc.contributions ?? {})) clean[k] = safeNum(v);
+      clean[login] = Math.round(((clean[login] ?? 0) + safeNum(coins)) * 100) / 100;
+      return { contributions: clean };
+    })(),
   };
 }
 
@@ -261,8 +273,9 @@ export function applyTips(s: GameState, tips: TipFile[], now: number): { state: 
   for (const t of tips) {
     if (st.village.tipIds[t.id]) continue;
     st.village.tipIds[t.id] = true;
-    st.coins += t.coins; st.lifetime += t.coins; st.chapterLifetime += t.coins;
-    pushJournal(st, now, `💰 ${t.name} (${t.from}) left a tip of ${fmt(t.coins)} coins at your bar.`, "tip");
+    const tipCoins = safeNum(t.coins);
+    st.coins += tipCoins; st.lifetime += tipCoins; st.chapterLifetime += tipCoins;
+    pushJournal(st, now, `💰 ${t.name} (${t.from}) left a tip of ${fmt(tipCoins)} coins at your bar.`, "tip");
     collected.push(t);
   }
   return { state: scanJournal(st, now), collected };

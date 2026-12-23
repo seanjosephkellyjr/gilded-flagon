@@ -5,7 +5,7 @@
 import { K } from "../data/tavern.ts";
 import {
   applyAction, applyGifts, applyTips, buildSummary, festivalTarget, festivalWeekIndex,
-  markFlushed, mergeFestival,
+  markFlushed, mergeFestival, safeNum,
   type FestivalDoc, type GameState, type GiftFile, type TipFile,
 } from "./engine.ts";
 
@@ -164,7 +164,17 @@ export async function syncVillage(
         const raw = await readRaw(deps, entry) as Record<string, unknown> | null;
         if (raw && typeof raw === "object") {
           const login = entry.name.replace(/\.json$/, "");
-          taverns.push({ ...(raw as unknown as TavernSummary), login });
+          // Peer summaries are untrusted JSON: coerce remote numerics.
+          taverns.push({
+            ...(raw as unknown as TavernSummary),
+            login,
+            wealth: safeNum(raw.wealth),
+            mood: Math.min(100, safeNum(raw.mood)),
+            staff: Object.fromEntries(
+              Object.entries((raw.staff ?? {}) as Record<string, unknown>).map(([k, v]) => [k, safeNum(v)]),
+            ),
+            lastSeen: safeNum(raw.lastSeen),
+          });
         }
       } catch (e) { deps.log(`village: skip ${entry.name}: ${String(e)}`); }
     }

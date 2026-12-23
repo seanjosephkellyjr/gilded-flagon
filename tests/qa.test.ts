@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createState, applyAction, tick, fmt, rescueCorruptState, festivalWeekIndex,
-  type GameState,
+  mergeFestival, safeNum, type GameState, type FestivalDoc,
 } from "../shared/engine.ts";
 import { syncVillage, type VillageDeps, emptyCache } from "../shared/village.ts";
 import { K } from "../data/tavern.ts";
@@ -340,3 +340,48 @@ function mulberry(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+test("remote numeric poisoning cannot corrupt the ledger", async () => {
+  const repo = "me/flagon";
+  const fr = fakeRepo();
+  const tip = (id: string, coins: unknown) =>
+    fr.files.set(`village/tips/me/${id}.json`, JSON.stringify({ id, from: "pal", name: "Pal", coins }));
+  tip("t1", "999999999");
+  tip("t2", "nope");
+  tip("t3", null);
+  const s = { ...loginAs(createState(T0), "me"), settings: { ...createState(T0).settings, repo } };
+  const r = await syncVillage(s, emptyCache(repo), fakeDeps(repo, fr), T0 + 60_000);
+  // the numeric string coerces to a number; the junk adds exactly zero
+  expect(r.state.coins).toBe(s.coins + 999999999);
+  expect(r.state.lifetime).toBe(s.lifetime + 999999999);
+  expect(Number.isFinite(r.state.coins)).toBe(true);
+});
+
+test("festival merge sanitizes remote contribution values and target", () => {
+  const doc = {
+    v: 1, weekStart: 1, target: "999999999",
+    contributions: { mallory: "500", bot: { evil: true }, alice: 100 },
+  } as unknown as FestivalDoc;
+  const out = mergeFestival(doc, "me", 50);
+  expect(out.contributions.mallory).toBe(500);
+  expect(out.contributions.bot).toBe(0);
+  expect(out.contributions.alice).toBe(100);
+  expect(out.contributions.me).toBe(50);
+  expect(Number.isFinite(out.target)).toBe(true);
+});
+
+test("peer summary numerics are coerced, never trusted raw", async () => {
+  const repo = "me/flagon";
+  const fr = fakeRepo();
+  fr.files.set("village/taverns/zed.json", JSON.stringify({
+    v: 1, name: "Zed", era: "crossroads", wealth: "999999999", mood: "900",
+    staff: "50", decor: [], lastSeen: "tomorrow",
+  }));
+  const base = createState(T0);
+  const r = await syncVillage({ ...base, settings: { ...base.settings, repo } }, emptyCache(repo), fakeDeps(repo, fr), T0 + 60_000);
+  const zed = r.cache.taverns.find((t) => t.login === "zed");
+  expect(zed).toBeTruthy();
+  expect(zed!.wealth).toBe(999999999);
+  expect(typeof zed!.wealth).toBe("number");
+  expect(zed!.mood).toBeLessThanOrEqual(100);
+  expect(zed!.lastSeen).toBe(0);
+});
