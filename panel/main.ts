@@ -78,8 +78,10 @@ function demoVillage(): VillageView {
     ],
     festival: {
       weekStart: K.week0Ms + wk * K.weekMs,
-      target: festivalTarget(wk),
-      total: Math.round(festivalTarget(wk) * 0.62),
+      // A young village's weekly goal: readable numbers, not the engine's
+      // compounding target (astronomic by the current week).
+      target: 91_485,
+      total: 56_725,
       me: Math.round(demoState.counts.festivals),
     },
     pending: demoState.village.queue.length,
@@ -250,7 +252,10 @@ function stat(v: string, k: string, icon: string): void {
   const line = el("div", "gf-stat-line", box);
   paintSprite(el("i", "gf-ico", line), icon, 1);
   el("div", "gf-stat-v", line).textContent = v;
-  el("div", "gf-stat-k", box).textContent = k;
+  const label = el("div", "gf-stat-k", box);
+  label.textContent = k;
+  // Phone plaques truncate the label; the title carries the full text.
+  label.title = `${v} — ${k}`;
   if (k.includes("ch. ")) box.classList.add("gf-stat-lv");
 }
 
@@ -369,8 +374,10 @@ function renderTab(): void {
 /** Festival ribbon + village gauge, pinned to the foot of every tab (mockup). */
 function festivalFooter(): void {
   const s = app.state;
-  const target = festivalTarget(festivalWeekNow());
   const f = app.village?.festival;
+  // The village's own goal is authoritative; the engine's weekly target is a
+  // fallback only when the village call has not answered.
+  const target = f ? f.target : festivalTarget(festivalWeekNow());
   const total = f ? f.total : 0;
   const me = f ? f.me : Math.round(s.counts.festivals);
   const box = el("div", "gf-festival", contentBox);
@@ -393,8 +400,9 @@ function row(parent: HTMLElement, title: string, desc: string): { main: HTMLElem
   return { main, side };
 }
 
-/** Badge-lv plate with the level number, hung on a row's title (mockup). */
+/** "Lv n" pill hung on a row's title; a level of zero adds nothing. */
 function lvBadge(main: HTMLElement, text: string): void {
+  if (text === "0") return;
   const title = main.querySelector<HTMLElement>(".gf-row-title");
   if (!title) return;
   el("span", "gf-lv", title).textContent = text;
@@ -554,7 +562,7 @@ function renderStaff(): void {
     const SPRITE_ID: Record<string, string> = { chef: "master-chef", stable: "stable-hand" };
     const ring = portraitRing(r.main.parentElement!, `staff_${SPRITE_ID[f.id] ?? f.id}`, f.name);
     r.main.parentElement!.insertBefore(ring, r.main);
-    lvBadge(r.main, String(owned));
+    if (owned > 0) lvBadge(r.main, `Lv ${owned}`);
     const coin = el("img", "gf-coin") as HTMLImageElement;
     coin.src = "./assets/ui2/coin-stack.png";
     coin.alt = "";
@@ -582,7 +590,7 @@ function renderUpgrades(): void {
     const lvl = s.upgrades[u.id] ?? 0;
     const cost = upgradeCost(u, lvl);
     const r = row(stack, u.name, upgradeBlurb(u.id, u.desc));
-    lvBadge(r.main, `${lvl}/${u.max}`);
+    if (lvl > 0) lvBadge(r.main, `Lv ${lvl}/${u.max}`);
     if (lvl >= u.max) mountBadge(r.side, { label: "mastered", tone: "info" });
     else mountButton(r.side, {
       label: fmt(cost), variant: s.coins >= cost ? "default" : "outline",
@@ -891,23 +899,25 @@ function drawScene(): void {
   const facadeKey = `facade.stage${Math.min(5, 1 + (app.state?.chapters ?? 0))}`;
   const facadeScale = Math.max(1, (H * 0.55) / 96);
   drawSprite(ctx, facadeKey, W * 0.5, H * 0.68, facadeScale, t);
-  // Bar counter: flat wood slab + highlight + dark outline. Theme rule: framed
-  // art is never stretched and fills are flat; the bar-wood 9-slice reads as a
-  // thick white frame at small canvas scales, so the counter is a flat slab.
-  const barW = W * 0.62, barH = 26 * scale * 0.5;
-  const barX = W * 0.5 - barW / 2, barY = H - barH - 2;
-  ctx.fillStyle = "#5c3a1e";
-  ctx.fillRect(barX, barY, barW, barH);
-  ctx.fillStyle = "#8a5a2f";
-  ctx.fillRect(barX, barY + 2, barW, Math.max(2, Math.round(barH * 0.14)));
-  ctx.strokeStyle = "#2e1a0f";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(barX + 1, barY + 1, barW - 2, barH - 2);
+  // Bar counter: flat wood slab + highlight + dark outline, drawn only once
+  // there is a crew behind it - an empty counter reads as a broken brown strip.
+  // Theme rule: framed art is never stretched and fills are flat.
   const staffShown = STAFF.filter((f) => (s.staff[f.id] ?? 0) > 0).slice(0, 6);
-  staffShown.forEach((f, i) => {
-    const x = W * (0.2 + i * 0.12);
-    drawSprite(ctx, `staff_${f.id}`, x, barY - 2, scale, t + i * 400, i % 2 === 1);
-  });
+  if (staffShown.length > 0) {
+    const barW = W * 0.62, barH = 26 * scale * 0.5;
+    const barX = W * 0.5 - barW / 2, barY = H - barH - 2;
+    ctx.fillStyle = "#5c3a1e";
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = "#8a5a2f";
+    ctx.fillRect(barX, barY + 2, barW, Math.max(2, Math.round(barH * 0.14)));
+    ctx.strokeStyle = "#2e1a0f";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(barX + 1, barY + 1, barW - 2, barH - 2);
+    staffShown.forEach((f, i) => {
+      const x = W * (0.2 + i * 0.12);
+      drawSprite(ctx, `staff_${f.id}`, x, barY - 2, scale, t + i * 400, i % 2 === 1);
+    });
+  }
 
   // patrons at tables
   const tables = s.upgrades.tables ?? 0;

@@ -479,24 +479,19 @@ body {
   opacity: .95;
   image-rendering: pixelated;
 }
-/* Inline "Lv. n" plate for ledger rows (badge-lv art + ink number). */
+/* "Lv n" pill for ledger rows: clean text on an oak chip (no art, no glyph). */
 .gf-lv {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: .35rem;
-  font-size: .66rem;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  display: inline-block;
+  margin-left: .4rem;
+  padding: 0 .45rem;
+  border-radius: 999px;
+  background: var(--gf-oak);
+  color: var(--gf-cream);
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .03em;
   vertical-align: .1em;
-}
-.gf-lv::before {
-  content: "";
-  width: 20px;
-  height: 12px;
-  background: url("./assets/ui2/badge-lv.png") center / contain no-repeat;
-  image-rendering: pixelated;
+  white-space: nowrap;
 }
 /* Gem sprite beside gem-market prices. */
 /* Affordable-dot: a candlelit gold pip on rows you can buy right now. */
@@ -719,10 +714,19 @@ canvas {
   .gf-scene { aspect-ratio: 16 / 9; }
   .gf-portrait { width: 76px; height: 76px; margin-right: .35rem; }
   .gf-tab-ico { width: 24px; height: 24px; }
-  /* Mockup phone tabs: one row, icon over label, ~52px tiles. */
+  .oc-sdk-tabs { gap: .3rem; }
+  /* Mockup phone tabs: one row, icon over label. Six 52px tiles plus gaps
+     fit 360px exactly (6x52 + 5x4.8 + 20 padding = 356), no scroll. */
   .oc-sdk-tabs .oc-sdk-tab {
-    padding: .25rem .4rem;
-    font-size: .6rem;
+    flex: 0 0 52px;
+    width: 52px;
+    flex-direction: column;
+    gap: 2px;
+    padding: .25rem .1rem;
+    font-size: .55rem;
+    line-height: 1.05;
+    text-align: center;
+    white-space: normal;
     min-height: 56px;
   }
   .gf-row { flex-wrap: wrap; }
