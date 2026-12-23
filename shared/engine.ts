@@ -227,6 +227,34 @@ export function tapValue(s: GameState, now: number): number {
 
 export const renownGain = (s: GameState) => Math.floor(Math.sqrt(s.chapterLifetime / 1e6));
 
+/** Renown this chapter must bring before a new one may begin. */
+export const prestigeGate = (s: GameState) =>
+  Math.max(K.prestigeGateMinGain, Math.floor(s.renown * K.prestigeGateShare));
+
+/** A new chapter may begin once this chapter's gain meets the gate. */
+export const prestigeReady = (s: GameState) => renownGain(s) >= prestigeGate(s);
+
+/** Era picker rule: an era is a choice when the bar is met with this
+ * chapter's gain, and it is not the era the tavern already stands in. */
+export function eraEligible(
+  s: GameState, era: (typeof ERAS)[number], gain = renownGain(s),
+): boolean {
+  return era.id !== s.era && s.renown + gain >= era.renown;
+}
+
+/** Relic level as the shop shows it: Legacies lives on the state, unbounded. */
+export const relicLevel = (s: GameState, def: (typeof RELICS)[number]) =>
+  def.id === "legacies" ? (s.legacies ?? 0) : (s.relics[def.id] ?? 0);
+
+/** True when some relic (incl. Legacies) can be bought with unspent renown. */
+export function shopAffordable(s: GameState): boolean {
+  const spend = s.renown - s.renownSpent;
+  return RELICS.some((r) => {
+    const lvl = relicLevel(s, r);
+    return lvl < r.max && spend >= relicCost(r, lvl);
+  });
+}
+
 export const fmtTipAmount = (s: GameState) => Math.max(K.tipGiveBase, Math.round(s.coins * K.tipGiveShare));
 
 /**

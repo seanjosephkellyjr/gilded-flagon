@@ -276,6 +276,18 @@ function route(pathname: string, body: unknown): unknown {
     return { ok: r.result.ok, msg: r.result.msg, settings: state.settings };
   }
 
+  if (pathname === "/wipe") {
+    // "New Tavern": the ledger burns, the keeper's name and login stay.
+    const fresh = createState(Date.now());
+    saveState({
+      ...fresh,
+      settings: state.settings,
+      village: { ...fresh.village, login: state.village.login },
+    });
+    saveWelcome(null);
+    return { ok: true };
+  }
+
   return null;
 }
 
