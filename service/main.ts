@@ -164,7 +164,7 @@ function maybeSync(): void {
 /** Income accrual: timestamps, not timers. Called at start and on every request. */
 function advanceClock(): void {
   const now = Date.now();
-  const was = tick(state, now, { online: false });
+  const was = tick(state, now, { online: true });
   if (was.coinsEarned > 0 && was.offlineSecs > 60) {
     saveWelcome({ at: now, secs: was.offlineSecs, coins: was.coinsEarned });
   }

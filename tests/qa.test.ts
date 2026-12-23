@@ -267,3 +267,76 @@ describe("BUG#3: actions during an in-flight sync must not be lost", () => {
       .toBe(Object.keys(res.state.village.giftIds).length);
   });
 });
+
+// ---- reviewer round (release-101) ----
+
+test("an hour of 5s online ticks lets events fire and the flagon spawn", () => {
+  let s = createState(T0);
+  let firedEvent = false, spawnedFlagon = false;
+  for (let t = T0 + 5000; t <= T0 + 7200_000; t += 5000) {
+    const r = tick(s, t, { online: true, rng: mulberry(7) });
+    s = r.state;
+    if (r.eventFired) firedEvent = true;
+    if (r.flagonSpawned) spawnedFlagon = true;
+  }
+  expect(firedEvent).toBe(true);
+  expect(spawnedFlagon).toBe(true);
+});
+
+test("online 5s ticks never push the event/flagon timers ahead", () => {
+  let s = createState(T0);
+  let prevEvent = s.event.nextAt, prevFlagon = s.flagon.nextAt;
+  let prevActive = s.flagon.active;
+  for (let t = T0 + 5000; t <= T0 + 1800_000; t += 5000) {
+    const r = tick(s, t, { online: true, rng: mulberry(3) });
+    s = r.state;
+    // Firing (or the flagon expiring) legitimately schedules the NEXT timer ahead.
+    // The bug was pushing timers ahead on every poll WITHOUT firing anything.
+    if (!r.eventFired && s.event.nextAt > t) expect(s.event.nextAt).toBeLessThanOrEqual(prevEvent);
+    if (!r.flagonSpawned && s.flagon.active === prevActive && s.flagon.nextAt > t)
+      expect(s.flagon.nextAt).toBeLessThanOrEqual(prevFlagon);
+    prevEvent = s.event.nextAt; prevFlagon = s.flagon.nextAt; prevActive = s.flagon.active;
+  }
+});
+
+test("logins with path syntax are rejected before queueing", () => {
+  const s0 = createState(T0);
+  s0.coins = 1e9;
+  s0.village.login = "me";
+  for (const bad of ["../x", "a/b", "..", "a\\b", "x".repeat(40), ".", "a b"]) {
+    for (const type of ["sendTip", "sendAle", "visit", "setLogin"] as const) {
+      const r = applyAction(s0, T0 + 1000, { type, login: bad } as never);
+      expect(r.result.ok, `${type} ${bad}`).toBe(false);
+    }
+    expect(s0.village.queue.length).toBe(0);
+  }
+  const good = applyAction(s0, T0 + 1000, { type: "sendTip", login: "ok-name-1" });
+  expect(good.result.ok).toBe(true);
+});
+
+test("same-millisecond village actions get unique queue ids", () => {
+  let s = createState(T0);
+  s.coins = 1e9; s.village.login = "me";
+  for (let i = 0; i < 5; i++) {
+    const r = applyAction(s, T0, { type: "sendTip", login: "peer" });
+    expect(r.result.ok).toBe(true);
+    s = r.state;
+  }
+  const ids = s.village.queue.map((q) => q.id);
+  expect(new Set(ids).size).toBe(5);
+});
+
+test("fmt(NaN) shows 0, fmt(Infinity) still shows the infinity symbol", () => {
+  expect(fmt(Number.NaN)).toBe("0");
+  expect(fmt(Number.POSITIVE_INFINITY)).toBe("∞");
+});
+
+function mulberry(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

@@ -86,6 +86,13 @@ export type Rng = () => number;
 const clone = (s: GameState): GameState => JSON.parse(JSON.stringify(s));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const randBetween = (rng: Rng, lo: number, hi: number) => lo + rng() * (hi - lo);
+// GitHub file keys are single path segments. Village logins arrive from peers and
+// from POSTs, so they must never carry separators or dots.
+const LOGIN_RE = /^[A-Za-z0-9-]{1,39}$/;
+const isLogin = (v: unknown): v is string => typeof v === "string" && LOGIN_RE.test(v);
+// Same-millisecond actions must not collide on a file key.
+let queueSeq = 0;
+const queueKey = (login: string, now: number) => `${login}-${now}-${(queueSeq++).toString(36)}`;
 // Local calendar day (players live in time zones, not UTC).
 const dayKey = (t: number) => {
   const d = new Date(t);
@@ -100,6 +107,7 @@ const dayKeyYesterday = (t: number) => {
 };
 
 export function fmt(n: number): string {
+  if (Number.isNaN(n)) return "0";
   if (!isFinite(n)) return "∞";
   const neg = n < 0 ? "-" : "";
   n = Math.abs(n);
@@ -353,7 +361,9 @@ export function tick(state: GameState, now: number, opts: { online: boolean; rng
     if (!s.pendingEvent && now >= s.event.nextAt) {
       eventFired = fireEvent(s, now, rng);
     }
-    if (now < s.event.nextAt) s.event.nextAt = Math.max(s.event.nextAt, now + 60_000);
+    // Only a PAST due time is rescheduled (pending choice, unset timer).
+    // Clamping toward now+60s on every poll would defer the event forever.
+    if (s.event.nextAt <= now) s.event.nextAt = now + 60_000;
     // golden flagon
     if (s.flagon.active && now > s.flagon.expiresAt) {
       s.flagon.active = false;
@@ -618,7 +628,7 @@ export function applyAction(state: GameState, now: number, action: Action): { st
       if (coins <= 0) return fail("Give the festival something to celebrate.");
       if (!spend(coins)) return fail("Not enough coins.");
       s.counts.festivals += 1;
-      s.village.queue.push({ id: `festival-${now}`, kind: "festival", coins, ts: now });
+      s.village.queue.push({ id: queueKey("festival", now), kind: "festival", coins, ts: now });
       pushJournal(s, now, `🎇 You gave ${fmt(coins)} coins to the Village Festival.`, "festival");
       return ok({ coins });
     }
@@ -633,26 +643,26 @@ export function applyAction(state: GameState, now: number, action: Action): { st
       return ok({ rewarded: true });
     }
     case "sendTip": {
-      if (!action.login) return fail("No tavern to tip.");
+      if (!isLogin(action.login)) return fail("No tavern to tip.");
       const amount = fmtTipAmount(s);
       if (!spend(amount)) return fail("Not enough coins to tip.");
       s.counts.tipsSent += 1;
       s.buffs.push({ id: "tip-sent-" + now, kind: "mood", value: K.tipGiverMood, until: now + 3_600_000, label: "Good-deed glow +2%" });
-      const id = `${s.village.login}-${now}`;
+      const id = queueKey(s.village.login, now);
       s.village.queue.push({ id, kind: "tip", login: action.login, coins: amount, ts: now });
       pushJournal(s, now, `💌 You left ${fmt(amount)} coins at ${action.login}'s bar. Warmth follows you home.`, "village");
       return ok({ amount, id });
     }
     case "sendAle": {
-      if (!action.login) return fail("No tavern to send to.");
+      if (!isLogin(action.login)) return fail("No tavern to send to.");
       s.counts.alesSent += 1;
-      const id = `${s.village.login}-${now}`;
+      const id = queueKey(s.village.login, now);
       s.village.queue.push({ id, kind: "ale", login: action.login, coins: 0, ts: now });
       pushJournal(s, now, `🍺 You sent an ale to ${action.login}. May it land warm.`, "village");
       return ok({ id });
     }
     case "visit": {
-      if (!action.login) return fail("No tavern to visit.");
+      if (!isLogin(action.login)) return fail("No tavern to visit.");
       s.counts.visits += 1;
       s.village.seen[action.login] = true;
       return ok();
@@ -662,7 +672,9 @@ export function applyAction(state: GameState, now: number, action: Action): { st
       return ok();
     }
     case "setLogin": {
-      s.village.login = String(action.login ?? "").slice(0, 60);
+      const login = String(action.login ?? "").trim();
+      if (login && !isLogin(login)) return fail("Letters, numbers and dashes only, up to 39.");
+      s.village.login = login;
       return ok();
     }
     case "setSettings": {
