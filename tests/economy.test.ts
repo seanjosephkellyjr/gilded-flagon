@@ -22,30 +22,30 @@ function setup(mk: (s: GameState) => GameState = (s) => s): GameState {
   return s;
 }
 
-describe("staff cost curve (1.15^owned)", () => {
+describe("staff cost curve (1.18^owned)", () => {
   const barkeep = STAFF[0]!;
   test("first hire costs base", () => {
-    expect(staffCost(barkeep, 0, 1)).toBe(15);
+    expect(staffCost(barkeep, 0, 1)).toBe(20);
   });
-  test("n-th hire is ceil(base * 1.15^n)", () => {
-    // 15 * 1.15^5 = 30.17 -> 31
-    expect(staffCost(barkeep, 5, 1)).toBe(31);
-    // 15 * 1.15^10 = 60.68 -> 61
-    expect(staffCost(barkeep, 10, 1)).toBe(61);
+  test("n-th hire is ceil(base * 1.18^n)", () => {
+    // 20 * 1.18^5 = 45.76 -> 46
+    expect(staffCost(barkeep, 5, 1)).toBe(46);
+    // 20 * 1.18^10 = 104.68 -> 105
+    expect(staffCost(barkeep, 10, 1)).toBe(105);
   });
   test("bulk buy sums each level", () => {
-    // 3 barkeeps from 0: 15 + 18 + 20 = 53
-    expect(staffCost(barkeep, 0, 3)).toBe(15 + 18 + 20);
+    // 3 barkeeps from 0: 20 + 24 + 28 = 72
+    expect(staffCost(barkeep, 0, 3)).toBe(20 + 24 + 28);
   });
-  test("growth ratio ~1.15 across 100 hires", () => {
+  test("growth ratio ~1.18 across 100 hires", () => {
     const a = staffCost(barkeep, 99, 1);
     const b = staffCost(barkeep, 100, 1);
-    expect(b / a).toBeCloseTo(1.15, 1);
+    expect(b / a).toBeCloseTo(1.18, 1);
   });
   test("upgrade cost = base * growth^level", () => {
     const hearth = UPGRADES[0]!;
     expect(upgradeCost(hearth, 0)).toBe(500);
-    expect(upgradeCost(hearth, 3)).toBe(Math.ceil(500 * 27));
+    expect(upgradeCost(hearth, 3)).toBe(Math.ceil(500 * 64));
   });
 });
 
@@ -59,20 +59,39 @@ describe("income math", () => {
     expect(moodMult(50)).toBeCloseTo(0.75);
     expect(moodMult(0)).toBeCloseTo(0.5);
   });
-  test("each upgrade level doubles income", () => {
+  test("branch upgrades double only their named staff", () => {
+    let s = setup((s) => { s.staff = { barkeep: 10, brewer: 1 }; s.mood = 100; s.coins = 20_000; return s; });
+    expect(baseCps(s)).toBe(130); // 10 barkeeps + 1 brewer, no branch multipliers
+    s = applyAction(s, T0, { type: "buyUpgrade", id: "kegs" }).state;
+    expect(baseCps(s)).toBe(250); // brewer x2; barkeeps untouched
+    expect(incomeMult(s, T0)).toBeCloseTo(1);
+  });
+  test("mood/patron upgrades no longer multiply income", () => {
     let s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; s.coins = 20_000; return s; });
     expect(incomeMult(s, T0)).toBeCloseTo(1);
     s = applyAction(s, T0, { type: "buyUpgrade", id: "hearth" }).state;
-    expect(incomeMult(s, T0)).toBeCloseTo(2);
-    s = applyAction(s, T0, { type: "buyUpgrade", id: "kegs" }).state;
-    expect(incomeMult(s, T0)).toBeCloseTo(4);
+    expect(incomeMult(s, T0)).toBeCloseTo(1); // mood effects only, no income multiplier
+    s = applyAction(s, T0, { type: "buyUpgrade", id: "tables" }).state;
+    expect(incomeMult(s, T0)).toBeCloseTo(1);
+    expect(patrons(s)).toBe(2 + 1 + 1); // tables add a seat
   });
-  test("full income = cps * moodMult * upgradeMult", () => {
-    const s = setup((s) => { s.staff = { cook: 2 }; s.mood = 100; s.upgrades = { hearth: 1 }; return s; });
-    // 2 cooks = 50 cps, mood 100 => x1, hearth x2 => 100
-    expect(baseCps(s) * moodMult(effectiveMood(s, T0)) * (incomeMult(s, T0) / moodMult(effectiveMood(s, T0)))).toBeCloseTo(100);
+  test("full income = cps * branchMult * moodMult", () => {
+    const s = setup((s) => { s.staff = { cook: 2 }; s.mood = 100; s.upgrades = { kitchen: 1 }; return s; });
+    // 2 cooks = 50 cps, kitchen x2 = 100, mood 100 => x1
+    expect(baseCps(s) * incomeMult(s, T0)).toBeCloseTo(100);
     const r = tick(s, T0 + 10_000, { online: true, rng: fixedRng(1) });
     expect(r.state.coins - s.coins).toBeCloseTo(100 * 10, 0);
+  });
+  test("Legacies relic adds +25% income per level and is unbounded", () => {
+    let s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; s.renown = 2000; return s; });
+    s = applyAction(s, T0, { type: "buyRelic", id: "legacies" }).state; // 100 renown
+    expect(s.legacies).toBe(1);
+    expect(incomeMult(s, T0)).toBeCloseTo(1.25);
+    s = applyAction(s, T0, { type: "buyRelic", id: "legacies" }).state; // 1000 renown
+    expect(s.legacies).toBe(2);
+    expect(incomeMult(s, T0)).toBeCloseTo(1.5);
+    const poor = applyAction(s, T0, { type: "buyRelic", id: "legacies" }); // next costs 10000
+    expect(poor.result.ok).toBe(false);
   });
   test("event buff doubles income while active", () => {
     let s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; return s; });
@@ -131,10 +150,10 @@ describe("prestige & renown", () => {
     expect(renownGain(s)).toBe(1);
   });
   test("prestige grants renown and resets the chapter, keeping gems/relics/journal", () => {
-    let s = setup((s) => { s.staff = { barkeep: 5 }; s.coins = 20e6; s.chapterLifetime = 20e6; s.gems = 9; return s; });
+    let s = setup((s) => { s.staff = { barkeep: 5 }; s.coins = 200e6; s.chapterLifetime = 200e6; s.gems = 9; return s; });
     const r = applyAction(s, T0, { type: "prestige", era: "crossroads" });
     expect(r.result.ok).toBe(true);
-    expect(r.state.renown).toBe(4); // floor(sqrt(20)) = 4
+    expect(r.state.renown).toBe(14); // floor(sqrt(200)) = 14, passes the gate (>= 10)
     expect(r.state.coins).toBe(0);
     expect(r.state.chapterLifetime).toBe(0);
     expect(r.state.staff.barkeep ?? 0).toBe(0);
@@ -146,8 +165,15 @@ describe("prestige & renown", () => {
     const r = applyAction(s, T0, { type: "prestige", era: "crossroads" });
     expect(r.result.ok).toBe(false);
   });
+  test("prestige gate: gain must be at least max(10, 50% of renown)", () => {
+    // gain = floor(sqrt(100)) = 10, gate = max(10, floor(100*0.5)) = 50 -> refused
+    const s = setup((s) => { s.chapterLifetime = 100e6; s.renown = 100; return s; });
+    const r = applyAction(s, T0, { type: "prestige", era: "crossroads" });
+    expect(r.result.ok).toBe(false);
+    expect(r.result.msg).toContain("at least 50");
+  });
   test("era unlock by renown grants its start bonus on prestige", () => {
-    let s = setup((s) => { s.chapterLifetime = 300e6; s.renown = 250; return s; });
+    let s = setup((s) => { s.chapterLifetime = 300e9; s.renown = 250; return s; }); // gain 547 >= gate 125
     const r = applyAction(s, T0, { type: "prestige", era: "capital" });
     expect(r.state.era).toBe("capital");
     expect(r.state.staff.barkeep).toBe(10); // Royal Capital bonus
@@ -186,16 +212,22 @@ describe("dailies", () => {
 });
 
 describe("taps and tips", () => {
-  test("tap pays tapBase + 5% of a second of cps, Sign adds flat tip", () => {
+  test("tap pays tapBase + 5% of a second of cps, Sign doubles wave tips", () => {
     let s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; s.coins = 100_000; return s; });
-    // cps = 10 -> tap = 1 + 0.5 = 1.5
+    // cps = 10 -> raw tap = 1 + 0.5 = 1.5, under the cap (0.1 * cheapest purchase 100 = 10)
     let r = applyAction(s, T0, { type: "tap" });
     expect(r.state.coins - s.coins).toBeCloseTo(1.5, 2);
     s = r.state;
     s = applyAction(s, T0, { type: "buyUpgrade", id: "sign" }).state;
     r = applyAction(s, T0, { type: "tap" });
-    expect(tapValue(s, T0)).toBeCloseTo(3, 2); // 1 base + 1 sign tip + 5% of doubled cps (20/s)
+    expect(tapValue(s, T0)).toBeCloseTo(4.5, 2); // (1 base + 1 tip) * 2 + 5% of cps (10/s, sign no longer doubles income)
     expect(r.state.counts.taps).toBe(2);
+  });
+  test("tap value is capped at 10% of the cheapest next purchase", () => {
+    const s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; s.upgrades = { sign: 10 }; return s; });
+    // raw = (1 + 10) * 2^10 + 0.05*10 = 11264.5, cap = 0.1 * 100 (next wench) = 10
+    expect(tapValue(s, T0)).toBeCloseTo(10, 2);
+    expect(tapValue(setup(), T0)).toBeCloseTo(1, 2); // fresh save: raw 1 < cap 2
   });
   test("tip pool accrues per patron and collects to coins", () => {
     const s = setup((s) => { s.staff = { barkeep: 10 }; s.mood = 100; return s; });
@@ -327,5 +359,20 @@ describe("migrations", () => {
     const s = createState(T0);
     const m = migrate(JSON.parse(JSON.stringify(s)), T0);
     expect(m).toEqual(s);
+  });
+  test("schema 2 save keeps its state and gains legacies", () => {
+    const s = createState(T0);
+    s.coins = 123;
+    s.staff = { barkeep: 3 };
+    s.renown = 7;
+    const raw = JSON.parse(JSON.stringify(s));
+    raw.schema = 2;
+    delete raw.legacies; // schema-2 saves have no legacies field
+    const m = migrate(raw, T0);
+    expect(m.schema).toBe(STATE_SCHEMA);
+    expect(m.legacies).toBe(0);
+    expect(m.coins).toBe(123);
+    expect(m.staff.barkeep).toBe(3);
+    expect(m.renown).toBe(7);
   });
 });

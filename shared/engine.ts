@@ -8,7 +8,7 @@ import { questDone, achievementDone } from "./journal.ts";
 
 export { STAFF, UPGRADES, ERAS, RELICS, GEM_ITEMS, QUESTS, ACHIEVEMENTS, EVENTS, EVENT_WEIGHTS, K };
 
-export const STATE_SCHEMA = 2;
+export const STATE_SCHEMA = 3;
 
 /** A village write recorded locally, flushed on the next successful sync. */
 export interface VillageQueueEntry {
@@ -35,6 +35,7 @@ export type GameState = {
   staff: Record<string, number>;
   upgrades: Record<string, number>;
   relics: Record<string, number>;
+  legacies: number; // repeatable renown sink (Legacies relic), survives prestige
   decor: Record<string, boolean>;
   mood: number;
   era: string;
@@ -162,14 +163,17 @@ export function effectiveMood(s: GameState, now: number): number {
 
 export function baseCps(s: GameState): number {
   let cps = 0;
-  for (const def of STAFF) cps += (s.staff[def.id] ?? 0) * def.cps;
+  for (const def of STAFF) cps += (s.staff[def.id] ?? 0) * def.cps * branchMult(s, def.id);
   return cps;
 }
 
-export function upgradeMult(s: GameState): number {
-  let levels = 0;
-  for (const def of UPGRADES) levels += s.upgrades[def.id] ?? 0;
-  return Math.pow(2, levels);
+/** An upgrade multiplies ONLY the staff branches named in its `appliesTo` list. */
+export function branchMult(s: GameState, staffId: string): number {
+  let m = 1;
+  for (const def of UPGRADES) {
+    if (def.appliesTo?.includes(staffId)) m *= Math.pow(2, s.upgrades[def.id] ?? 0);
+  }
+  return m;
 }
 
 export function buffMult(s: GameState, now: number): number {
@@ -179,7 +183,7 @@ export function buffMult(s: GameState, now: number): number {
 }
 
 export function incomeMult(s: GameState, now: number): number {
-  return upgradeMult(s) * (1 + 0.1 * (s.relics.abacus ?? 0)) * buffMult(s, now) * moodMult(effectiveMood(s, now));
+  return (1 + 0.1 * (s.relics.abacus ?? 0)) * (1 + 0.25 * (s.legacies ?? 0)) * buffMult(s, now) * moodMult(effectiveMood(s, now));
 }
 
 export const totalCps = (s: GameState, now: number) => baseCps(s) * incomeMult(s, now);
@@ -202,9 +206,23 @@ export function tipRate(s: GameState): number {
   return patrons(s) * K.tipRatePerPatron;
 }
 
+/** Cost of the cheapest thing the player could buy next (staff unit or upgrade level). */
+export function cheapestPurchaseCost(s: GameState): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const def of STAFF) best = Math.min(best, staffCost(def, s.staff[def.id] ?? 0, 1));
+  for (const def of UPGRADES) {
+    const lvl = s.upgrades[def.id] ?? 0;
+    if (lvl < def.max) best = Math.min(best, upgradeCost(def, lvl));
+  }
+  return best;
+}
+
 export function tapValue(s: GameState, now: number): number {
   const sign = UPGRADES.find((u) => u.id === "sign")!;
-  return (K.tapBase + (s.upgrades.sign ?? 0) * (sign.tipPerLevel ?? 1)) + totalCps(s, now) * K.tapCpsShare;
+  const lvl = s.upgrades.sign ?? 0;
+  const raw = (K.tapBase + lvl * (sign.tipPerLevel ?? 1)) * Math.pow(2, lvl) + totalCps(s, now) * K.tapCpsShare;
+  const cap = K.tapCapShare * cheapestPurchaseCost(s);
+  return Math.min(raw, cap);
 }
 
 export const renownGain = (s: GameState) => Math.floor(Math.sqrt(s.chapterLifetime / 1e6));
@@ -309,7 +327,7 @@ export function createState(now: number, rng: Rng = Math.random): GameState {
     schema: STATE_SCHEMA,
     coins: 0, lifetime: 0, chapterLifetime: 0,
     gems: 0, renown: 0, renownSpent: 0, chapters: 0,
-    staff: {}, upgrades: {}, relics: {}, decor: {},
+    staff: {}, upgrades: {}, relics: {}, legacies: 0, decor: {},
     mood: 50, era: "crossroads",
     lastTick: now, tipPool: 0, buffs: [],
     event: { nextAt: now + rand(K.eventMinMin, K.eventMaxMin) * 60_000 },
@@ -331,7 +349,7 @@ export function migrate(raw: unknown, now: number): GameState {
   const r = raw as Record<string, unknown>;
   const out = clone(base);
   const keys = ["coins", "lifetime", "chapterLifetime", "gems", "renown", "renownSpent", "chapters",
-    "staff", "upgrades", "relics", "decor", "mood", "era", "lastTick", "tipPool", "buffs", "event",
+    "staff", "upgrades", "relics", "legacies", "decor", "mood", "era", "lastTick", "tipPool", "buffs", "event",
     "pendingEvent", "flagon", "daily", "doneQuests", "doneAch", "festivalRewards", "journal",
     "counts", "village", "settings"] as const;
   for (const k of keys) {
@@ -339,6 +357,7 @@ export function migrate(raw: unknown, now: number): GameState {
     if (v !== undefined && v !== null) (out as Record<string, unknown>)[k] = v;
   }
   if (typeof r.lastTick !== "number" || !isFinite(r.lastTick as number)) out.lastTick = now;
+  if (typeof out.legacies !== "number" || !isFinite(out.legacies) || out.legacies < 0) out.legacies = 0;
   out.schema = STATE_SCHEMA;
   out.settings = { ...base.settings, ...(out.settings ?? {}) };
   out.counts = { ...base.counts, ...(out.counts ?? {}) };
@@ -499,12 +518,14 @@ export function applyAction(state: GameState, now: number, action: Action): { st
     case "buyRelic": {
       const def = relicById(action.id);
       if (!def) return fail("No such relic.");
-      const level = s.relics[def.id] ?? 0;
+      // Legacies is a repeatable renown sink kept on the state itself (unbounded).
+      const level = def.id === "legacies" ? (s.legacies ?? 0) : (s.relics[def.id] ?? 0);
       if (level >= def.max) return fail("Fully upgraded.");
       const cost = relicCost(def, level);
       if (s.renown - s.renownSpent < cost) return fail("Not enough Renown.");
       s.renownSpent += cost;
-      s.relics[def.id] = level + 1;
+      if (def.id === "legacies") s.legacies = level + 1;
+      else s.relics[def.id] = level + 1;
       pushJournal(s, now, `⚒️ Renown shop: ${def.name} level ${level + 1}.`, "relic");
       return ok();
     }
@@ -548,7 +569,10 @@ export function applyAction(state: GameState, now: number, action: Action): { st
     }
     case "prestige": {
       const gain = renownGain(s);
-      if (gain < 1) return fail("Not enough wealth for a new chapter.");
+      const gate = Math.max(K.prestigeGateMinGain, Math.floor(s.renown * K.prestigeGateShare));
+      if (gain < gate) {
+        return fail(`A new chapter must bring at least ${gate} Renown — this one brings ${gain}. Grow the tavern first.`);
+      }
       const era = eraById(action.era);
       if (!era || s.renown + gain < era.renown) return fail("That era is not unlocked.");
       s.renown += gain;
@@ -591,7 +615,10 @@ export function applyAction(state: GameState, now: number, action: Action): { st
       const cps = totalCps(s, now);
       switch (`${ev.id}:${choice}`) {
         case "envoy:toast": {
-          const bounty = Math.max(50, Math.round(cps * 600));
+          const bounty = Math.min(
+            Math.max(50, Math.round(cps * 600)),
+            Math.max(1, Math.round(K.eventBountyCapShare * cheapestPurchaseCost(s))),
+          );
           s.coins += bounty; s.lifetime += bounty; s.chapterLifetime += bounty;
           pushJournal(s, now, `👑 You toasted the King. The Envoy's purse opens: +${fmt(bounty)} coins.`, "event");
           break;
