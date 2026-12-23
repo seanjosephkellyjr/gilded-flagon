@@ -151,7 +151,9 @@ body {
 .oc-sdk-tabs .oc-sdk-tab {
   border: 0 solid transparent !important;
   border-width: 0 12px !important;
-  border-image: url("./assets/ui2/tab.png") 0 8 24 8 fill / 0 12px stretch !important;
+  /* No `fill` on the unlit frame: its sides frame the tab, and the mockup's
+     dark-oak face comes from the CSS background below. */
+  border-image: url("./assets/ui2/tab.png") 0 8 24 8 / 0 12px stretch !important;
   background: var(--gf-oak-mid) !important;
   background-clip: padding-box !important;
   border-radius: 0 !important;
@@ -353,7 +355,9 @@ body {
   border-image: url("./assets/ui2/festival-ribbon.png") 10 12 / 10px 12px stretch;
   background: var(--gf-red);
   background-clip: padding-box;
-  color: var(--gf-cream);
+  /* !important: .gf-hint (the separator base class) comes later in this
+     sheet and would paint the ribbon label dark on red. */
+  color: var(--gf-cream) !important;
   font-size: .85rem;
   font-weight: 700;
   image-rendering: pixelated;
@@ -473,8 +477,16 @@ button.oc-sdk-btn[data-variant="destructive"] {
 
 /* Progress text sits on parchment: dark ink (AA). The trough/fill paint is
    the festival-gauge rules above - no second, conflicting gauge here. */
-.oc-sdk-progress-label { color: var(--gf-ink); }
-.oc-sdk-progress-value { color: var(--gf-ink); font-weight: 700; }
+/* Gauge text sits over the dark oak trough: cream with an ink shadow. */
+.oc-sdk-progress-label {
+  color: var(--gf-cream);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+}
+.oc-sdk-progress-value {
+  color: var(--gf-cream);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+  font-weight: 700;
+}
 
 /* Badges: dark ink on a parchment plate (SDK tone rules are [data-tone]-specific). */
 .oc-sdk-badge {
