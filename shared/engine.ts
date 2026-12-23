@@ -86,7 +86,18 @@ export type Rng = () => number;
 const clone = (s: GameState): GameState => JSON.parse(JSON.stringify(s));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const randBetween = (rng: Rng, lo: number, hi: number) => lo + rng() * (hi - lo);
-const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
+// Local calendar day (players live in time zones, not UTC).
+const dayKey = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+// Calendar day before t, computed at local noon so DST shifts cannot skip it.
+const dayKeyYesterday = (t: number) => {
+  const d = new Date(t);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - 1);
+  return dayKey(d.getTime());
+};
 
 export function fmt(n: number): string {
   if (!isFinite(n)) return "∞";
@@ -514,7 +525,7 @@ export function applyAction(state: GameState, now: number, action: Action): { st
     case "claimDaily": {
       const today = dayKey(now);
       if (s.daily.lastClaimDay === today) return fail("The steward has already paid you today.");
-      const yesterday = dayKey(now - 86_400_000);
+      const yesterday = dayKeyYesterday(now);
       s.daily.streak = s.daily.lastClaimDay === yesterday ? s.daily.streak + 1 : 1;
       s.daily.lastClaimDay = today;
       s.counts.streakMax = Math.max(s.counts.streakMax, s.daily.streak);

@@ -1,0 +1,269 @@
+// QA suite (runtime QA after Sean's 5h session): local-day daily claims, clock
+// rollback, corrupt-save rescue, big-number formatting, and the lost-write fix
+// (actions made while a village sync is in flight must survive it).
+import { describe, expect, test } from "bun:test";
+import {
+  createState, applyAction, tick, fmt, rescueCorruptState, festivalWeekIndex,
+  type GameState,
+} from "../shared/engine.ts";
+import { syncVillage, type VillageDeps, emptyCache } from "../shared/village.ts";
+import { K } from "../data/tavern.ts";
+
+const T0 = 1_770_000_000_000;
+const rng = () => 0.5;
+const localDay = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+describe("daily claim (BUG#1: UTC day key)", () => {
+  test("lastClaimDay is the LOCAL calendar day, not the UTC day", () => {
+    // Late-evening claim: in the western hemisphere the UTC day is already
+    // tomorrow, which is exactly how Sean's 19:01 local claim stamped 12-23.
+    const t = new Date(T0);
+    t.setHours(23, 30, 0, 0);
+    const r = applyAction(createState(t.getTime()), t.getTime(), { type: "claimDaily" });
+    expect(r.result.ok).toBe(true);
+    expect(r.state.daily.lastClaimDay).toBe(localDay(t.getTime()));
+    const offsetMin = -new Date(T0).getTimezoneOffset();
+    if (offsetMin < -120) {
+      // Where UTC is ahead of local, prove it differs from the ISO key.
+      expect(r.state.daily.lastClaimDay).not.toBe(new Date(t.getTime()).toISOString().slice(0, 10));
+    }
+  });
+
+  test("same local day refuses a second claim; next local day streaks 2; a gap resets", () => {
+    const d1 = new Date(T0); d1.setHours(12, 0, 0, 0);
+    let s = applyAction(createState(d1.getTime()), d1.getTime(), { type: "claimDaily" }).state;
+    let r = applyAction(s, d1.getTime() + 3_600_000, { type: "claimDaily" });
+    expect(r.result.ok).toBe(false);
+    const d2 = new Date(d1); d2.setDate(d2.getDate() + 1); d2.setHours(9, 0, 0, 0);
+    r = applyAction(s, d2.getTime(), { type: "claimDaily" });
+    expect(r.result.ok).toBe(true);
+    expect(r.state.daily.streak).toBe(2);
+    s = r.state;
+    const d5 = new Date(d1); d5.setDate(d5.getDate() + 4); d5.setHours(9, 0, 0, 0);
+    r = applyAction(s, d5.getTime(), { type: "claimDaily" });
+    expect(r.result.ok).toBe(true);
+    expect(r.state.daily.streak).toBe(1);
+    expect(r.state.counts.streakMax).toBe(2);
+  });
+
+  test("claims on both sides of the US DST fall-back keep the streak", () => {
+    // 2026-11-01 02:00 is fall-back in US Central. Noon-based yesterday must
+    // not be confused by the repeated hour.
+    const a = new Date(2026, 10, 1, 1, 30, 0).getTime();
+    const b = new Date(2026, 10, 2, 12, 0, 0).getTime();
+    let s = applyAction(createState(a), a, { type: "claimDaily" }).state;
+    const r = applyAction(s, b, { type: "claimDaily" });
+    expect(r.result.ok).toBe(true);
+    expect(r.state.daily.streak).toBe(2);
+  });
+});
+
+describe("clock and corruption resilience", () => {
+  test("clock rollback: tick with now < lastTick never mints or removes coins", () => {
+    let s = createState(T0);
+    s = { ...s, coins: 1000, lifetime: 1000, staff: { barkeep: 5 } };
+    s = tick(s, T0 + 60_000, { online: true, rng }).state;
+    const before = s.coins;
+    const t = tick(s, T0 - 500_000, { online: true, rng });
+    expect(t.state.coins).toBe(before);
+    expect(Number.isFinite(t.state.coins)).toBe(true);
+  });
+
+  test("rescueCorruptState: fresh ledger with a journal note for the player", () => {
+    const s = rescueCorruptState(T0);
+    expect(s.lifetime).toBe(0);
+    expect(s.coins).toBe(0);
+    expect(s.journal.length).toBeGreaterThanOrEqual(1);
+    expect(s.journal.some((j) => j.text.includes("ledger"))).toBe(true);
+  });
+
+  test("fmt: no NaN/Infinity at 1e21+ and beyond the unit table", () => {
+    expect(fmt(1e21)).toBe("1.00Sx");
+    expect(fmt(1e36)).toBe("1000.00De");
+    expect(fmt(5e37)).toBe("50000.00De");
+    expect(fmt(Number.POSITIVE_INFINITY)).toBe("∞");
+    expect(fmt(0)).toBe("0");
+    expect(fmt(999.7)).toBe("999");
+    expect(fmt(1000)).toBe("1.00K");
+  });
+
+  test("double Collect cannot pay out twice", () => {
+    let s = createState(T0);
+    s = { ...s, tipPool: 57.9 };
+    const a = applyAction(s, T0, { type: "collectTips" });
+    expect(a.result.ok).toBe(true);
+    const b = applyAction(a.state, T0, { type: "collectTips" });
+    expect(b.result.ok).toBe(true);
+    expect(b.state.coins).toBe(a.state.coins); // second collect gains 0
+    expect(b.state.tipPool).toBe(0);
+  });
+});
+
+// ---------- fake GitHub (same shape as offline.test.ts) ----------
+
+interface FakeRepo {
+  files: Map<string, string>;
+  shas: Map<string, string>;
+  writes: string[];
+  deletes: string[];
+}
+function fakeRepo(): FakeRepo {
+  return { files: new Map(), shas: new Map(), writes: [], deletes: [] };
+}
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
+const unb64 = (s: string) => Buffer.from(s, "base64").toString("utf8");
+
+function fakeDeps(repo: string, fr: FakeRepo): VillageDeps {
+  const apiBase = `https://api.github.com/repos/${repo}/contents/`;
+  const rawBase = `https://raw.githubusercontent.com/${repo}/main/`;
+  return {
+    async fetchJson(url: string) {
+      let path = "";
+      if (url.startsWith(apiBase)) path = url.slice(apiBase.length);
+      else if (url.startsWith(rawBase)) path = url.slice(rawBase.length);
+      else throw new Error(`unexpected url ${url}`);
+      if (url.startsWith(apiBase)) {
+        const prefix = path.endsWith("/") ? path : path + "/";
+        const kids = [...fr.files.keys()].filter((p) => p.startsWith(prefix)).map((p) => {
+          const name = p.slice(prefix.length);
+          if (name.includes("/")) return null;
+          return { name, download_url: `${rawBase}${p}`, sha: fr.shas.get(p) ?? "s" };
+        }).filter(Boolean);
+        if (!kids.length && fr.files.has(path)) return JSON.parse(fr.files.get(path) as string);
+        if (!kids.length) throw Object.assign(new Error("404"), { status: 404 });
+        return kids;
+      }
+      if (!fr.files.has(path)) throw Object.assign(new Error("404"), { status: 404 });
+      return JSON.parse(fr.files.get(path) as string);
+    },
+    async ghJson(args: string[]) {
+      if (args[0] !== "api") throw new Error("bad gh args");
+      const rel = String(args[1]).replace(`repos/${repo}/contents/`, "");
+      const isPut = args.includes("-X") && args[args.indexOf("-X") + 1] === "PUT";
+      const isDelete = args.includes("-X") && args[args.indexOf("-X") + 1] === "DELETE";
+      if (isDelete) {
+        if (!fr.files.has(rel)) throw Object.assign(new Error("404"), { status: 404 });
+        fr.files.delete(rel); fr.deletes.push(rel);
+        return { commit: {} };
+      }
+      if (isPut) {
+        const contentArg = args.find((a) => a.startsWith("content="));
+        if (!contentArg) throw new Error("no content");
+        fr.files.set(rel, unb64(contentArg.slice("content=".length)));
+        fr.shas.set(rel, `sha-${fr.writes.length}`);
+        fr.writes.push(rel);
+        return { content: { sha: fr.shas.get(rel) } };
+      }
+      if (!fr.files.has(rel)) throw Object.assign(new Error("404"), { status: 404 });
+      return { sha: fr.shas.get(rel) ?? "s0", content: b64(fr.files.get(rel) as string) };
+    },
+    log: () => {},
+  };
+}
+
+function gated(deps: VillageDeps, gate: Promise<void>): VillageDeps {
+  let armed = false;
+  const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
+    if (!armed) { armed = true; await gate; }
+    return fn();
+  };
+  return {
+    log: deps.log,
+    fetchJson: (u) => wrap(() => deps.fetchJson(u)),
+    ghJson: (a) => wrap(() => deps.ghJson(a)),
+  };
+}
+
+const loginAs = (s: GameState, login: string): GameState =>
+  ({ ...s, village: { ...s.village, login } });
+
+describe("BUG#3: actions during an in-flight sync must not be lost", () => {
+  test("a hire made while sync is in flight survives the sync reapply", async () => {
+    const repo = "seanjosephkellyjr/gilded-flagon";
+    const fr = fakeRepo();
+    let openGate!: () => void;
+    const gate = new Promise<void>((res) => { openGate = res; });
+    const deps = gated(fakeDeps(repo, fr), gate);
+
+    const snap = loginAs({ ...createState(T0), coins: 1000 }, "me");
+    const p = syncVillage(snap, emptyCache(repo), deps, T0 + 1000);
+    await Promise.resolve(); // let the sync reach the gate
+
+    // Player hires while the sync's GitHub calls are in flight:
+    const live = applyAction(snap, T0 + 1500, { type: "hire", id: "barkeep", count: 1 }).state;
+    openGate();
+    const res = await p;
+
+    expect(res.published).toBe(true);
+    expect(res.state.staff.barkeep ?? 0).toBe(0); // snapshot never saw the hire
+    // The service applies the reapply ops to the LIVE state:
+    let cur = live;
+    for (const op of res.reapply) cur = op(cur);
+    expect(cur.staff.barkeep).toBe(1);
+    expect(cur.counts.published).toBe(res.state.counts.published);
+    expect(cur.coins).toBe(live.coins);
+  });
+
+  test("a tip queued during the sync stays queued; the sync's flush replay is safe", async () => {
+    const repo = "seanjosephkellyjr/gilded-flagon";
+    const fr = fakeRepo();
+    let openGate!: () => void;
+    const gate = new Promise<void>((res) => { openGate = res; });
+    const deps = gated(fakeDeps(repo, fr), gate);
+
+    let snap = loginAs({ ...createState(T0), coins: 100_000 }, "me");
+    snap = applyAction(snap, T0 + 900, { type: "sendTip", login: "bob" }).state; // queued pre-sync
+    const p = syncVillage(snap, emptyCache(repo), deps, T0 + 1000);
+    await Promise.resolve();
+
+    // Player tips carol while the sync is in flight:
+    const live = applyAction(snap, T0 + 1500, { type: "sendTip", login: "carol" }).state;
+    openGate();
+    const res = await p;
+
+    expect(res.flushed.length).toBe(1); // only bob's tip flushed
+    let cur = live;
+    for (const op of res.reapply) cur = op(cur);
+    expect(cur.village.queue.length).toBe(1);
+    expect(cur.village.queue[0].login).toBe("carol");
+  });
+
+  test("festival rollover: an old-week doc is replaced when a contribution flushes", async () => {
+    const repo = "seanjosephkellyjr/gilded-flagon";
+    const fr = fakeRepo();
+    fr.files.set("village/world/festival.json", JSON.stringify({
+      weekStart: K.week0Ms, target: 100_000, contributions: { mallory: 99_000 },
+    }));
+    const deps = fakeDeps(repo, fr);
+    const wk = festivalWeekIndex(T0);
+    expect(K.week0Ms).not.toBe(0);
+    const now = K.week0Ms + wk * K.weekMs + K.weekMs / 2;
+    let s = loginAs({ ...createState(now), coins: 100_000 }, "me");
+    s = applyAction(s, now, { type: "contributeFestival", coins: 500 }).state;
+    const res = await syncVillage(s, emptyCache(repo), deps, now);
+    const doc = JSON.parse(fr.files.get("village/world/festival.json") as string) as
+      { weekStart: number; target: number; contributions: Record<string, number> };
+    expect(doc.weekStart).toBe(K.week0Ms + wk * K.weekMs);
+    expect(doc.contributions).toEqual({ me: 500 }); // old week's totals rolled over
+    expect(res.cache.festival?.contributions.mallory).toBeUndefined();
+  });
+
+  test("ale gift: recipient collects once, file deleted, second sync collects nothing", async () => {
+    const repo = "seanjosephkellyjr/gilded-flagon";
+    const fr = fakeRepo();
+    fr.files.set("village/gifts/bob/ale-1.json", JSON.stringify({ from: "alice", name: "Alice's Ale", ts: T0 }));
+    const deps = fakeDeps(repo, fr);
+    const s = loginAs(createState(T0 + 5000), "bob");
+    const res = await syncVillage(s, emptyCache(repo), deps, T0 + 5000);
+    expect(res.collectedGifts).toBe(1);
+    expect(res.state.buffs.some((b) => b.kind === "mult" && b.value === 2)).toBe(true);
+    expect(fr.files.has("village/gifts/bob/ale-1.json")).toBe(false);
+    const res2 = await syncVillage(res.state, res.cache, deps, T0 + 6000);
+    expect(res2.collectedGifts).toBe(0);
+    expect(Object.keys(res2.state.village.giftIds).length)
+      .toBe(Object.keys(res.state.village.giftIds).length);
+  });
+});
