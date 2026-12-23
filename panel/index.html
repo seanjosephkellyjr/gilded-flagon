@@ -752,22 +752,44 @@ canvas {
   .gf-bunting, .gf-lantern { display: block; }
   .gf-scene { aspect-ratio: 16 / 9; }
   .gf-portrait { width: 76px; height: 76px; margin-right: .35rem; }
-  .gf-tab-ico { width: 24px; height: 24px; }
-  .oc-sdk-tabs { gap: .25rem; }
+  .gf-tab-ico { width: 20px; height: 20px; }
+  /* The SDK paints its own tab styles from a late stylesheet, so the phone
+     geometry carries !important to survive it (zeroed padding, tight gap). */
+  .oc-sdk-tabs {
+    gap: .25rem !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
   /* Mockup phone tabs: one row, icon over label. Seven 45px tiles plus gaps
-     fit 360px (7x45 + 6x4 + 20 padding = 349), no scroll. */
-  .oc-sdk-tabs .oc-sdk-tab {
-    flex: 0 0 45px;
-    width: 45px;
-    flex-direction: column;
-    gap: 2px;
-    padding: .25rem .05rem;
-    font-size: .5rem;
+     fit 360px (7x45 + 6x4 = 339 in the 340px content box), no scroll.
+     The SDK's tab rules arrive later with !important at two-class specificity,
+     so these carry a third class to win the cascade. min-width:0 lifts the
+     flex auto-minimum, border-box keeps the 2px frame inside the 45px, and
+     overflow-wrap breaks "Chronicles". */
+  .gf-tabs .oc-sdk-tabs .oc-sdk-tab {
+    flex: 0 0 45px !important;
+    width: 45px !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    flex-direction: column !important;
+    gap: 2px !important;
+    padding: .25rem .05rem !important;
+    font-size: .5rem !important;
     line-height: 1.05;
     text-align: center;
-    white-space: normal;
+    white-space: normal !important;
     min-height: 56px;
   }
+  /* The festival gauge label is a long sentence; on a phone it wraps. Pad the
+     festival footer so the wrapped line clears the bunting (bottom 30-52px). */
+  .oc-sdk-progress-label {
+    font-size: .62rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .gf-festival { padding-bottom: 44px; }
   .gf-row { flex-wrap: wrap; }
   .gf-row-main { flex: 1 1 calc(100% - 42px); }
   .gf-row-side { flex: 1 1 100%; justify-content: flex-end; margin-top: .3rem; }
