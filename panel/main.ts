@@ -9,7 +9,8 @@ import {
   mountProgress, mountTabs, mountText, mountTextField,
 } from "@openchamber/sdk/ui";
 import {
-  applyAction, createState, festivalTarget, fmt, K, patrons, renownGain,
+  applyAction, createState, eraEligible, festivalTarget, fmt, K, patrons,
+  prestigeGate, prestigeReady, renownGain, relicCost, relicLevel, shopAffordable,
   staffCost, tapValue, tipRate, totalCps, upgradeCost,
   type GameState,
 } from "../shared/engine";
@@ -40,8 +41,8 @@ interface AppState {
   now: number;
   village: VillageView | null;
   tab: string;
-  armsPrestige: boolean;
-  prestigeEra: string;
+  prestigeEra: string | null;
+  shopDot: boolean;
 }
 
 const app: AppState = {
@@ -49,8 +50,8 @@ const app: AppState = {
   now: Date.now(),
   village: null,
   tab: "tavern",
-  armsPrestige: false,
-  prestigeEra: "",
+  prestigeEra: null,
+  shopDot: false,
 };
 
 // ---------------------------------------------------------------- calls ----
@@ -118,6 +119,10 @@ async function demoCall(path: string, body?: unknown): Promise<unknown> {
     const r = applyAction(demoState, now, { type: "setSettings", repo: b.repo, tavernName: b.tavernName });
     demoState = r.state;
     return { ok: r.result.ok, settings: demoState.settings };
+  }
+  if (path === "/wipe") {
+    demoState = { ...createState(now), settings: demoState.settings };
+    return { ok: true };
   }
   return {};
 }
@@ -245,6 +250,8 @@ function renderStats(): void {
   stat(`${Math.round(effMood(s))}%`, `${patrons(s)} patrons`, "icon.heart");
   stat(`${s.gems}`, "gems", "icon.gem");
   stat(fmt(s.renown), `renown · ch. ${s.chapters + 1}`, "icon.crown");
+  // The shop tab glows its dot only when the dot state changes.
+  if (shopAffordable(s) !== app.shopDot) renderTabs();
 }
 
 function stat(v: string, k: string, icon: string): void {
@@ -306,17 +313,20 @@ function renderEvent(): void {
 
 function renderTabs(): void {
   tabsBox.innerHTML = "";
+  const dot = shopAffordable(app.state);
+  app.shopDot = dot;
   mountTabs(tabsBox, {
     items: [
       { id: "tavern", label: "Tavern" },
       { id: "staff", label: "Staff" },
       { id: "upgrades", label: "Upgrades" },
+      { id: "renown", label: dot ? "Renown •" : "Renown" },
       { id: "journal", label: "Journal" },
       { id: "village", label: "Village" },
       { id: "chronicles", label: "Chronicles" },
     ],
     activeId: app.tab,
-    onChange: (id) => { app.tab = id; app.armsPrestige = false; renderTabs(); renderTab(); },
+    onChange: (id) => { app.tab = id; app.prestigeEra = null; renderTabs(); renderTab(); },
   });
   paintTabIcons();
 }
@@ -365,6 +375,7 @@ function renderTab(): void {
   if (app.tab === "tavern") renderTavern();
   else if (app.tab === "staff") renderStaff();
   else if (app.tab === "upgrades") renderUpgrades();
+  else if (app.tab === "renown") renderRenown();
   else if (app.tab === "journal") renderJournal();
   else if (app.tab === "village") renderVillage();
   else renderChronicles();
@@ -464,52 +475,40 @@ function renderTavern(): void {
     mountBadge(daily.side, { label: "rung", tone: "success" });
   }
 
-  // Prestige
+  // Prestige: end this chapter and carry its renown into an era of your choosing
   const gain = renownGain(s);
-  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
   const prestige = row(stack, "Begin a New Chapter",
     `Trade this chapter's coin for +${gain} renown (this chapter earned ${fmt(s.chapterLifetime)}). Renown buys permanent relics and new eras.`);
   if (gain <= 0) {
     el("div", "gf-muted", prestige.side).textContent = "not yet";
-  } else if (!app.armsPrestige) {
-    mountButton(prestige.side, {
-      label: "Prestige", variant: "outline",
-      onClick: () => { app.armsPrestige = true; renderTab(); toast("Tap again to confirm the chapter ends."); },
-    });
+  } else if (!prestigeReady(s)) {
+    el("div", "gf-muted", prestige.side).textContent =
+      `+${prestigeGate(s)} renown needed · this chapter brings +${gain}`;
   } else {
-    // Era picker: only eras the new renown can unlock.
-    const chosen = app.prestigeEra || s.era;
-    for (const e of ERAS.filter((x) => s.renown + gain >= x.renown)) {
-      const er = row(stack, e.name, `${fmt(e.renown)} renown · ${e.desc}`);
-      mountButton(er.side, {
-        label: chosen === e.id ? "Chosen" : "Choose",
-        variant: chosen === e.id ? "default" : "outline",
-        onClick: () => { app.prestigeEra = e.id; renderTab(); },
+    // Era picker: every era within reach of renown + this chapter's gain.
+    const pick = el("div", "gf-era-pick", stack);
+    for (const e of ERAS) {
+      if (e.id === s.era) continue;
+      const open = eraEligible(s, e, gain);
+      mountButton(pick, {
+        label: open ? `${e.name} · ♛ ${fmt(e.renown)}` : `🔒 ${e.name} — needs ♛ ${fmt(e.renown)}`,
+        variant: app.prestigeEra === e.id ? "default" : "outline",
+        disabled: !open,
+        onClick: () => {
+          app.prestigeEra = e.id;
+          renderTab();
+          toast("Choose your next era, then tap Confirm to end the chapter.");
+        },
       });
     }
-    mountButton(prestige.side, {
-      label: "Confirm!", variant: "default",
-      onClick: () => {
-        app.armsPrestige = false;
-        void doAction({ type: "prestige", era: app.prestigeEra || s.era });
-        app.prestigeEra = "";
-      },
-    });
-  }
-
-  // Renown shop (relics)
-  if (s.renown > 0 || RELICS.some((r) => (s.relics[r.id] ?? 0) > 0)) {
-    mountSeparatorHere(stack, "Renown relics");
-    for (const r of RELICS) {
-      const lvl = s.relics[r.id] ?? 0;
-      const cost = Math.ceil(r.baseCost * Math.pow(r.growth, lvl));
-      const rr = row(stack, r.name, r.desc);
-      if (lvl > 0) lvBadge(rr.main, `${lvl}/${r.max}`);
-      if (lvl >= r.max) mountBadge(rr.side, { label: "mastered", tone: "info" });
-      else mountButton(rr.side, {
-        label: `${cost} renown`, variant: "outline",
-        disabled: s.renown - s.renownSpent < cost,
-        onClick: () => void doAction({ type: "buyRelic", id: r.id }),
+    if (app.prestigeEra) {
+      mountButton(prestige.side, {
+        label: "Confirm!", variant: "default",
+        onClick: () => {
+          const era = app.prestigeEra;
+          app.prestigeEra = null;
+          void doAction({ type: "prestige", era });
+        },
       });
     }
   }
@@ -616,6 +615,49 @@ function upgradeBlurb(id: string, desc: string): string {
   return desc + (extras[id] ?? " ×2 income per level.");
 }
 
+// --- Renown shop: relics and Legacies, ledger-style rows -------------------
+
+const RELIC_ICONS: Record<string, string> = {
+  abacus: "🧮", ledger: "📜", whisperer: "🍺", prospector: "💎", crier: "📯", legacies: "👑",
+};
+
+function relicRow(parent: HTMLElement, s: GameState, def: (typeof RELICS)[number], spend: number): void {
+  const lvl = relicLevel(s, def);
+  const r = el("div", "gf-row", parent);
+  el("div", "gf-relic-icon", r).textContent = RELIC_ICONS[def.id] ?? "⚱️";
+  const main = el("div", "gf-row-main", r);
+  const title = el("div", "gf-row-title", main);
+  title.textContent = `${def.name} `;
+  el("span", "gf-row-lvl", title).textContent =
+    def.max === Infinity ? `Lv ${lvl}` : `Lv ${lvl}/${def.max}`;
+  el("div", "gf-row-desc gf-flavor", main).textContent = def.desc;
+  const side = el("div", "gf-row-side", r);
+  if (lvl >= def.max) {
+    mountBadge(side, { label: "mastered", tone: "info" });
+    return;
+  }
+  const cost = relicCost(def, lvl);
+  el("div", "gf-shop-cost", side).textContent = `♛ ${fmt(cost)}`;
+  mountButton(side, {
+    label: "Buy", variant: spend >= cost ? "default" : "outline",
+    disabled: spend < cost,
+    onClick: () => void doAction({ type: "buyRelic", id: def.id }),
+  });
+}
+
+function renderRenown(): void {
+  const s = app.state;
+  const stack = el("div", "gf-stack", contentBox);
+  const spend = s.renown - s.renownSpent;
+  row(stack, `♛ ${fmt(spend)} renown to spend`, s.renownSpent > 0
+    ? `${fmt(s.renown)} earned across all chapters · ${fmt(s.renownSpent)} already spent.`
+    : "Renown is earned by beginning new chapters. It is spent here and keeps its worth forever.");
+  const legacies = RELICS.find((r) => r.id === "legacies");
+  if (legacies) relicRow(stack, s, legacies, spend);
+  mountSeparatorHere(stack, "Relics");
+  for (const def of RELICS) if (def.id !== "legacies") relicRow(stack, s, def, spend);
+}
+
 function renderJournal(): void {
   const s = app.state;
   const defs = journalDefs();
@@ -689,6 +731,43 @@ function renderVillage(): void {
   mountButton(stack, {
     label: "Save settings", variant: "default",
     onClick: () => void call("/settings", { tavernName: name, repo }).then(() => { toast("Settings saved."); void refresh(); }),
+  });
+
+  mountSeparatorHere(stack, "The last page");
+  mountButton(stack, {
+    label: "New Tavern", variant: "destructive",
+    onClick: () => confirmWipe(),
+  });
+  el("div", "gf-muted", stack).textContent =
+    "Burns the ledger and starts the tavern from nothing. Your tavern name and village login survive.";
+}
+
+function confirmWipe(): void {
+  const s = app.state;
+  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
+  modalBox.style.display = "flex";
+  modalBox.innerHTML = "";
+  const card = el("div", "gf-modal-card", modalBox);
+  mountText(card, {
+    text: "## Burn the ledger?\n\n"
+      + `A new tavern opens its doors at zero. You will lose:\n\n`
+      + `- **${fmt(s.coins)} coins** and chapter ${s.chapters + 1}\n`
+      + `- **♛ ${fmt(s.renown)} renown** and every relic level\n`
+      + `- the **${era.name}**, all staff and all upgrades\n\n`
+      + `Your tavern name and village login stay. This cannot be undone.`,
+  });
+  mountButton(card, {
+    label: "Begin anew", variant: "destructive",
+    onClick: () => {
+      modalBox.style.display = "none";
+      void call("/wipe")
+        .then(() => { toast("A fresh ledger lies on the bar."); return refresh(true); })
+        .catch(() => toast("The ink refused. Nothing was burned."));
+    },
+  });
+  mountButton(card, {
+    label: "Keep the ledger", variant: "secondary",
+    onClick: () => { modalBox.style.display = "none"; },
   });
 }
 

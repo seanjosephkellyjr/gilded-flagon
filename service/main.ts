@@ -277,14 +277,17 @@ function route(pathname: string, body: unknown): unknown {
   }
 
   if (pathname === "/wipe") {
-    // "New Tavern": wipe all progress, keep the village identity (repo + login).
-    const fresh = createState(now);
-    fresh.settings.repo = state.settings.repo;
-    fresh.village.login = state.village.login;
-    saveState(fresh);
+    // "New Tavern": the ledger burns, the keeper's name and login stay.
+    const fresh = createState(Date.now());
+    saveState({
+      ...fresh,
+      settings: state.settings,
+      village: { ...fresh.village, login: state.village.login },
+    });
+    state = fresh;
     cache = emptyCache(fresh.settings.repo);
     saveWelcome(null);
-    return { state, result: { ok: true } };
+    return { ok: true };
   }
 
   return null;

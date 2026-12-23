@@ -493,6 +493,45 @@ body {
   vertical-align: .1em;
   white-space: nowrap;
 }
+/* Renown shop (F4) on tavern furniture: parchment chips, oak pills. */
+.gf-relic-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: .5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  background: var(--gf-parch-plate);
+  border: 2px solid var(--gf-oak);
+  box-shadow: inset 0 -4px 8px rgba(90, 64, 40, .3);
+}
+.gf-flavor { font-style: italic; color: var(--gf-ink-muted); }
+.gf-row-lvl {
+  font-size: .66rem;
+  font-weight: 700;
+  background: var(--gf-oak);
+  color: var(--gf-cream);
+  border-radius: 999px;
+  padding: .05rem .45rem;
+  white-space: nowrap;
+  vertical-align: .1em;
+}
+.gf-shop-cost {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gf-ink);
+  white-space: nowrap;
+}
+.gf-era-pick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: .4rem;
+}
+.gf-era-pick > button { min-height: 44px; }
+.gf-modal-card > button { margin-top: .5rem; min-height: 44px; }
 /* Gem sprite beside gem-market prices. */
 /* Affordable-dot: a candlelit gold pip on rows you can buy right now. */
 .gf-dot {
@@ -714,16 +753,16 @@ canvas {
   .gf-scene { aspect-ratio: 16 / 9; }
   .gf-portrait { width: 76px; height: 76px; margin-right: .35rem; }
   .gf-tab-ico { width: 24px; height: 24px; }
-  .oc-sdk-tabs { gap: .3rem; }
-  /* Mockup phone tabs: one row, icon over label. Six 52px tiles plus gaps
-     fit 360px exactly (6x52 + 5x4.8 + 20 padding = 356), no scroll. */
+  .oc-sdk-tabs { gap: .25rem; }
+  /* Mockup phone tabs: one row, icon over label. Seven 45px tiles plus gaps
+     fit 360px (7x45 + 6x4 + 20 padding = 349), no scroll. */
   .oc-sdk-tabs .oc-sdk-tab {
-    flex: 0 0 52px;
-    width: 52px;
+    flex: 0 0 45px;
+    width: 45px;
     flex-direction: column;
     gap: 2px;
-    padding: .25rem .1rem;
-    font-size: .55rem;
+    padding: .25rem .05rem;
+    font-size: .5rem;
     line-height: 1.05;
     text-align: center;
     white-space: normal;
