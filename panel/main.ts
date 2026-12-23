@@ -135,12 +135,15 @@ const statsBox = el("div", "gf-stats", shell);
 const eventBox = el("div", "gf-events", shell);
 const hero = el("div", "gf-hero", shell);
 const canvas = el("canvas", "gf-scene", hero) as HTMLCanvasElement;
+el("i", "gf-crest", hero);
 el("i", "gf-candle gf-candle-l", hero);
 el("i", "gf-candle gf-candle-r", hero);
 for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-lion gf-lion-${c}`, hero);
 const tabsBox = el("div", "", shell);
 const contentBox = el("div", "gf-body", shell);
 for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-filigree gf-filigree-${c}`, contentBox);
+el("i", "gf-barrel gf-barrel-l", shell);
+el("i", "gf-barrel gf-barrel-r", shell);
 const modalBox = el("div", "gf-modal", shell);
 modalBox.style.display = "none";
 const toastBox = el("div", "gf-toast", shell);
@@ -345,6 +348,13 @@ function row(parent: HTMLElement, title: string, desc: string): { main: HTMLElem
   return { main, side };
 }
 
+/** Badge-lv plate with the level number, hung on a row's title (mockup). */
+function lvBadge(main: HTMLElement, text: string): void {
+  const title = main.querySelector<HTMLElement>(".gf-row-title");
+  if (!title) return;
+  el("span", "gf-lv", title).textContent = text;
+}
+
 const bulkCost = (id: string, owned: number, count: number): number => {
   const def = STAFF.find((d) => d.id === id);
   if (!def) return Infinity;
@@ -418,7 +428,8 @@ function renderTavern(): void {
     for (const r of RELICS) {
       const lvl = s.relics[r.id] ?? 0;
       const cost = Math.ceil(r.baseCost * Math.pow(r.growth, lvl));
-      const rr = row(stack, `${r.name}${lvl > 0 ? ` · lv ${lvl}/${r.max}` : ""}`, r.desc);
+      const rr = row(stack, r.name, r.desc);
+      if (lvl > 0) lvBadge(rr.main, `${lvl}/${r.max}`);
       if (lvl >= r.max) mountBadge(rr.side, { label: "mastered", tone: "info" });
       else mountButton(rr.side, {
         label: `${cost} renown`, variant: "outline",
@@ -433,6 +444,7 @@ function renderTavern(): void {
   for (const g of GEM_ITEMS) {
     const owned = g.kind === "decor" && s.decor[g.id];
     const gr = row(stack, g.name + (owned ? " · in the tavern" : ""), g.desc);
+    el("i", "gf-gem", gr.side).title = "Gems";
     if (owned) mountBadge(gr.side, { label: "placed", tone: "success" });
     else mountButton(gr.side, {
       label: `${g.gem} gems`, variant: "outline",
@@ -471,12 +483,13 @@ function renderStaff(): void {
       mountBadge(r.side, { label: "locked", tone: "neutral" });
       return;
     }
-    const r = row(stack, `${f.name} · ${owned}`, `${f.desc} · ${fmt(f.cps)}/s each`);
+    const r = row(stack, f.name, `${f.desc} · ${fmt(f.cps)}/s each`);
     const av = el("img", "gf-avatar") as HTMLImageElement;
     av.src = "./assets/ui2/portrait-ring.png";
     av.alt = "";
     av.title = f.name;
     r.main.parentElement?.insertBefore(av, r.main);
+    lvBadge(r.main, String(owned));
     const coin = el("img", "gf-coin") as HTMLImageElement;
     coin.src = "./assets/ui2/coin-stack.png";
     coin.alt = "";
@@ -503,7 +516,8 @@ function renderUpgrades(): void {
   for (const u of UPGRADES) {
     const lvl = s.upgrades[u.id] ?? 0;
     const cost = upgradeCost(u, lvl);
-    const r = row(stack, `${u.name} · lv ${lvl}/${u.max}`, upgradeBlurb(u.id, u.desc));
+    const r = row(stack, u.name, upgradeBlurb(u.id, u.desc));
+    lvBadge(r.main, `${lvl}/${u.max}`);
     if (lvl >= u.max) mountBadge(r.side, { label: "mastered", tone: "info" });
     else mountButton(r.side, {
       label: fmt(cost), variant: s.coins >= cost ? "default" : "outline",
@@ -584,6 +598,11 @@ function renderVillage(): void {
   for (const t of v.taverns) {
     const era = ERAS.find((e) => e.id === t.era)?.name ?? t.era;
     const r = row(stack, `#${t.rank} ${t.name}${t.you ? " (you)" : ""}`, `${era} · ${fmt(t.wealth)} coins · mood ${Math.round(t.mood)}% · seen ${ago(t.lastSeen)}`);
+    const av = el("img", "gf-avatar") as HTMLImageElement;
+    av.src = "./assets/ui2/portrait-ring.png";
+    av.alt = "";
+    av.title = t.name;
+    r.main.parentElement?.insertBefore(av, r.main);
     if (!t.you) {
       mountButton(r.side, { label: "Visit", variant: "outline", onClick: () => void visitCard(t) });
       mountButton(r.side, { label: `Tip ${fmt(t.tipAmount)}`, variant: "outline", disabled: s.coins < t.tipAmount, onClick: () => void doAction({ type: "sendTip", login: t.login }).then((res) => { if (res.ok) toast("Tip packed for the road."); }) });

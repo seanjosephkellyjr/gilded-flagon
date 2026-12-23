@@ -51,7 +51,21 @@ body {
      stretched whole; image-rendering keeps the pixel art crisp. */
   border-image: url("./assets/ui2/panel-frame.png") 32 fill / 14px repeat;
   image-rendering: pixelated;
+  position: relative;
 }
+/* Barrels in the tavern's bottom corners (decor sprite, desktop only). */
+.gf-barrel {
+  position: absolute;
+  bottom: -2px;
+  width: 32px;
+  height: 32px;
+  background: url("./assets/sprites/decor.png") -48px 0 / 64px 48px no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+.gf-barrel-l { left: -2px; }
+.gf-barrel-r { right: -2px; transform: scaleX(-1); }
 
 /* Hanging tavern-name sign. */
 .gf-sign {
@@ -112,8 +126,25 @@ body {
 }
 
 /* Tabs: hanging oak signs from the kit sheet - top frame unlit, bottom
-   frame lit. Slice-swap like the buttons; flat fill inside the padding box. */
-.oc-sdk-tabs { gap: .4rem; flex-wrap: wrap; }
+   frame lit. Slice-swap like the buttons; flat fill inside the padding box.
+   They hang from a rope: a CSS line under the row, ring-rope rings per tab.
+   flex-wrap is what keeps all six visible at 360px (no clipped tabs). */
+.oc-sdk-tabs {
+  gap: .4rem;
+  flex-wrap: wrap;
+  position: relative;
+  padding-top: 14px;
+}
+.oc-sdk-tabs::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(#a67c42, #5c4222);
+}
 /* Hanging-sign tab frames. The SDK paints its own tab styles from a late
    stylesheet, so the frame rules carry !important to survive it.
    Unselected slice = top (unlit) frame; selected = bottom (lit) frame. */
@@ -129,6 +160,19 @@ body {
   font-weight: 600;
   font-family: Georgia, "Times New Roman", serif;
   color: var(--gf-cream) !important;
+  image-rendering: pixelated;
+  position: relative;
+}
+/* The ring each tab hangs from on the rope. */
+.oc-sdk-tabs .oc-sdk-tab::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  background: url("./assets/ui2/ring-rope.png") center / contain no-repeat;
   image-rendering: pixelated;
 }
 .oc-sdk-tabs .oc-sdk-tab[aria-selected="true"] {
@@ -213,9 +257,33 @@ body {
   image-rendering: pixelated;
   pointer-events: none;
   z-index: 2;
+  /* 4-frame flame, 6 fps: step through the sheet, one frame per step. */
+  animation: gf-candle-flicker .667s steps(1, end) infinite;
+}
+@keyframes gf-candle-flicker {
+  0% { background-position: 0 0; }
+  25% { background-position: 0 -30px; }
+  50% { background-position: 0 -60px; }
+  75% { background-position: 0 -90px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf-candle { animation: none; }
 }
 .gf-candle-l { left: -2px; }
 .gf-candle-r { right: -2px; transform: scaleX(-1); }
+/* Gold mug crest pinned to the top of the scene frame (icon sprite). */
+.gf-crest {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 32px;
+  background: url("./assets/sprites/icons.png") 0 -32px / 64px 96px no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 3;
+}
 .gf-lion {
   position: absolute;
   width: 13px;
@@ -252,8 +320,15 @@ body {
   background: #241408;
   background-clip: padding-box;
   border-radius: 0;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6);
 }
-.oc-sdk-progress .oc-sdk-progress-track .oc-sdk-progress-fill { background: var(--gf-ale) !important; }
+/* Ale fills the trough: foam band along the top, gold ale below. The SDK's
+   fill is .oc-sdk-progress-track > .oc-sdk-progress-fill; class pairs beat
+   its sheet, and !important keeps the high-contrast ale over its defaults. */
+.oc-sdk-progress .oc-sdk-progress-track .oc-sdk-progress-fill {
+  background: linear-gradient(180deg, var(--gf-foam) 0 22%, var(--gf-ale) 22% 100%) !important;
+  border-radius: 0;
+}
 .oc-sdk-progress .oc-sdk-progress-track .oc-sdk-progress-fill[data-done="true"] { background: var(--gf-foam) !important; }
 .oc-sdk-progress::before, .oc-sdk-progress::after {
   content: "";
@@ -307,6 +382,33 @@ body {
   height: 12px;
   background: url("./assets/ui2/badge-lv.png") center / contain no-repeat;
   opacity: .95;
+  image-rendering: pixelated;
+}
+/* Inline "Lv. n" plate for ledger rows (badge-lv art + ink number). */
+.gf-lv {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: .35rem;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  vertical-align: .1em;
+}
+.gf-lv::before {
+  content: "";
+  width: 20px;
+  height: 12px;
+  background: url("./assets/ui2/badge-lv.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* Gem sprite beside gem-market prices. */
+.gf-gem {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  background: url("./assets/sprites/icons.png") 0 -16px / 64px 96px no-repeat;
   image-rendering: pixelated;
 }
 .gf-hint { color: var(--gf-ink-muted); font-size: .8rem; text-align: center; margin-top: .4rem; }
@@ -369,18 +471,8 @@ button.oc-sdk-btn[data-variant="destructive"] {
   min-height: 44px;
 }
 
-/* Gauges: wooden trough filling with ale, foam along the top. The SDK's fill
-   is .oc-sdk-progress-track > .oc-sdk-progress-fill; class pairs beat its sheet. */
-.oc-sdk-progress .oc-sdk-progress-track {
-  background: linear-gradient(#3a2212, var(--gf-oak-dark));
-  border: 2px solid var(--gf-oak-dark);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .6);
-  border-radius: 999px;
-}
-.oc-sdk-progress-track > .oc-sdk-progress-fill {
-  background: linear-gradient(180deg, var(--gf-foam) 0 18%, var(--gf-ale) 18% 100%);
-  border-radius: 999px;
-}
+/* Progress text sits on parchment: dark ink (AA). The trough/fill paint is
+   the festival-gauge rules above - no second, conflicting gauge here. */
 .oc-sdk-progress-label { color: var(--gf-ink); }
 .oc-sdk-progress-value { color: var(--gf-ink); font-weight: 700; }
 
@@ -444,9 +536,17 @@ canvas {
 @media (max-width: 420px) {
   .gf-stats { grid-template-columns: repeat(2, 1fr); }
   .gf-root { padding: 10px; gap: .45rem; }
+  .gf-barrel { display: none; }
   .gf-row { flex-wrap: wrap; }
   .gf-row-main { flex: 1 1 calc(100% - 42px); }
   .gf-row-side { flex: 1 1 100%; justify-content: flex-end; margin-top: .3rem; }
+  /* Sheet pinned to the board with a wax dot at the top. */
+  .gf-body {
+    background:
+      radial-gradient(circle at 50% 10px, var(--gf-red) 0 3px, #6e1c12 4px, transparent 5px),
+      url("./assets/ui/parchment.png") center / cover,
+      var(--gf-parch-grad);
+  }
 }
 </style>
 </head>
