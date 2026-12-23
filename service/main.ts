@@ -276,6 +276,17 @@ function route(pathname: string, body: unknown): unknown {
     return { ok: r.result.ok, msg: r.result.msg, settings: state.settings };
   }
 
+  if (pathname === "/wipe") {
+    // "New Tavern": wipe all progress, keep the village identity (repo + login).
+    const fresh = createState(now);
+    fresh.settings.repo = state.settings.repo;
+    fresh.village.login = state.village.login;
+    saveState(fresh);
+    cache = emptyCache(fresh.settings.repo);
+    saveWelcome(null);
+    return { state, result: { ok: true } };
+  }
+
   return null;
 }
 

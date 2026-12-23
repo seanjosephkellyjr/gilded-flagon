@@ -41,6 +41,7 @@ interface AppState {
   village: VillageView | null;
   tab: string;
   armsPrestige: boolean;
+  prestigeEra: string;
 }
 
 const app: AppState = {
@@ -49,6 +50,7 @@ const app: AppState = {
   village: null,
   tab: "tavern",
   armsPrestige: false,
+  prestigeEra: "",
 };
 
 // ---------------------------------------------------------------- calls ----
@@ -128,11 +130,17 @@ const el = (tag: string, cls?: string, parent?: HTMLElement): HTMLElement => {
 };
 
 const shell = el("div", "gf-root");
+const sign = el("div", "gf-sign", shell);
 const statsBox = el("div", "gf-stats", shell);
-const eventBox = el("div", "", shell);
-const canvas = el("canvas", "gf-scene", shell) as HTMLCanvasElement;
+const eventBox = el("div", "gf-events", shell);
+const hero = el("div", "gf-hero", shell);
+const canvas = el("canvas", "gf-scene", hero) as HTMLCanvasElement;
+el("i", "gf-candle gf-candle-l", hero);
+el("i", "gf-candle gf-candle-r", hero);
+for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-lion gf-lion-${c}`, hero);
 const tabsBox = el("div", "", shell);
 const contentBox = el("div", "gf-body", shell);
+for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-filigree gf-filigree-${c}`, contentBox);
 const modalBox = el("div", "gf-modal", shell);
 modalBox.style.display = "none";
 const toastBox = el("div", "gf-toast", shell);
@@ -222,17 +230,19 @@ document.addEventListener("visibilitychange", () => {
 function renderStats(): void {
   statsBox.innerHTML = "";
   const s = app.state;
+  sign.textContent = s.settings.tavernName || "The Gilded Flagon";
   const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
   stat(fmt(s.coins), `${fmt(totalCps(s, app.now))}/s · ${era.name}`);
   stat(`${Math.round(effMood(s))}%`, `${patrons(s)} patrons`);
   stat(`${s.gems}`, "gems");
-  stat(`${s.renown}`, `renown · ch. ${s.chapters + 1}`);
+  stat(fmt(s.renown), `renown · ch. ${s.chapters + 1}`);
 }
 
 function stat(v: string, k: string): void {
   const box = el("div", "gf-stat", statsBox);
   el("div", "gf-stat-v", box).textContent = v;
   el("div", "gf-stat-k", box).textContent = k;
+  if (k.includes("ch. ")) box.classList.add("gf-stat-lv");
 }
 
 function renderEvent(): void {
@@ -382,9 +392,23 @@ function renderTavern(): void {
       onClick: () => { app.armsPrestige = true; renderTab(); toast("Tap again to confirm the chapter ends."); },
     });
   } else {
+    // Era picker: only eras the new renown can unlock.
+    const chosen = app.prestigeEra || s.era;
+    for (const e of ERAS.filter((x) => s.renown + gain >= x.renown)) {
+      const er = row(stack, e.name, `${fmt(e.renown)} renown · ${e.desc}`);
+      mountButton(er.side, {
+        label: chosen === e.id ? "Chosen" : "Choose",
+        variant: chosen === e.id ? "default" : "outline",
+        onClick: () => { app.prestigeEra = e.id; renderTab(); },
+      });
+    }
     mountButton(prestige.side, {
       label: "Confirm!", variant: "default",
-      onClick: () => { app.armsPrestige = false; void doAction({ type: "prestige", era: era.id }); },
+      onClick: () => {
+        app.armsPrestige = false;
+        void doAction({ type: "prestige", era: app.prestigeEra || s.era });
+        app.prestigeEra = "";
+      },
     });
   }
 
@@ -418,8 +442,8 @@ function renderTavern(): void {
   }
 }
 
-function mountSeparatorHere(parent: HTMLElement, label: string): void {
-  const d = el("div", "gf-hint", parent);
+function mountSeparatorHere(parent: HTMLElement, label: string, cls = "gf-hint"): void {
+  const d = el("div", cls, parent);
   d.textContent = label;
 }
 
@@ -448,6 +472,16 @@ function renderStaff(): void {
       return;
     }
     const r = row(stack, `${f.name} · ${owned}`, `${f.desc} · ${fmt(f.cps)}/s each`);
+    const av = el("img", "gf-avatar") as HTMLImageElement;
+    av.src = "./assets/ui2/portrait-ring.png";
+    av.alt = "";
+    av.title = f.name;
+    r.main.parentElement?.insertBefore(av, r.main);
+    const coin = el("img", "gf-coin") as HTMLImageElement;
+    coin.src = "./assets/ui2/coin-stack.png";
+    coin.alt = "";
+    coin.title = "Costs gold";
+    r.side.insertBefore(coin, r.side.firstChild);
     const cost1 = staffCost(f, owned);
     const cost10 = bulkCost(f.id, owned, 10);
     mountButton(r.side, {
@@ -532,7 +566,7 @@ function renderVillage(): void {
 
   if (v.festival) {
     const f = v.festival;
-    mountSeparatorHere(stack, "Village festival");
+    mountSeparatorHere(stack, "Village festival", "gf-hint gf-ribbon");
     mountProgress(stack, { value: Math.min(100, Math.round((f.total / Math.max(1, f.target)) * 100)), label: `${fmt(f.total)} of ${fmt(f.target)} — your share ${fmt(f.me)}` });
     const r = row(stack, "Add coin to the goal", "Everyone is rewarded when the village reaches the target.");
     let amount = Math.max(100, Math.round(s.coins * 0.05));
@@ -667,6 +701,24 @@ function spriteKey(name: string): string {
   return ALIAS[name] ?? name;
 }
 
+/** 9-slice draw: corners stay square, edges stretch, center fills. s = corner slice. */
+function drawNineSlice(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, s: number): void {
+  const sw = img.naturalWidth, sh = img.naturalHeight;
+  const cs = Math.max(1, Math.min(s, Math.floor(sw / 2), Math.floor(sh / 2)));
+  const sx = [0, cs, sw - cs], sy = [0, cs, sh - cs];
+  const sm = [cs, sw - cs * 2, cs], sn = [cs, sh - cs * 2, cs];
+  const dmw = [cs, w - cs * 2, cs], dmh = [cs, h - cs * 2, cs];
+  for (let r = 0; r < 3; r++) {
+    const shr = sn[r]!, dhr = dmh[r]!;
+    if (shr <= 0 || dhr <= 0) continue;
+    for (let c = 0; c < 3; c++) {
+      const swc = sm[c]!, dwc = dmw[c]!;
+      if (swc <= 0 || dwc <= 0) continue;
+      ctx.drawImage(img, sx[c]!, sy[r]!, swc, shr, x + (c === 0 ? 0 : c === 1 ? cs : w - cs), y + (r === 0 ? 0 : r === 1 ? cs : h - cs), dwc, dhr);
+    }
+  }
+}
+
 function drawSprite(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale: number, t: number, flip = false): void {
   const a = assets[spriteKey(name)];
   const img = a ? images[a.file] : undefined;
@@ -757,19 +809,22 @@ function drawScene(): void {
   const facadeKey = `facade.stage${Math.min(5, 1 + (app.state?.chapters ?? 0))}`;
   const facadeScale = Math.max(1, (H * 0.55) / 96);
   drawSprite(ctx, facadeKey, W * 0.5, H * 0.68, facadeScale, t);
-  // Bar counter: ui.bar-wood is a 9-slice source, not a scene sprite — draw it procedurally
+  // Bar counter: flat wood slab + highlight + dark outline. Theme rule: framed
+  // art is never stretched and fills are flat; the bar-wood 9-slice reads as a
+  // thick white frame at small canvas scales, so the counter is a flat slab.
   const barW = W * 0.62, barH = 26 * scale * 0.5;
-  const barX = W * 0.5 - barW / 2, barY = H * 0.66 - barH;
-  ctx.fillStyle = "#6b4423";
+  const barX = W * 0.5 - barW / 2, barY = H - barH - 2;
+  ctx.fillStyle = "#5c3a1e";
   ctx.fillRect(barX, barY, barW, barH);
   ctx.fillStyle = "#8a5a2f";
-  ctx.fillRect(barX, barY, barW, 5);
-  ctx.fillStyle = "#4a2e15";
-  for (let x = barX + 10; x < barX + barW - 6; x += 22) ctx.fillRect(x, barY + 7, 3, barH - 9);
+  ctx.fillRect(barX, barY + 2, barW, Math.max(2, Math.round(barH * 0.14)));
+  ctx.strokeStyle = "#2e1a0f";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(barX + 1, barY + 1, barW - 2, barH - 2);
   const staffShown = STAFF.filter((f) => (s.staff[f.id] ?? 0) > 0).slice(0, 6);
   staffShown.forEach((f, i) => {
     const x = W * (0.2 + i * 0.12);
-    drawSprite(ctx, `staff_${f.id}`, x, H * 0.62, scale, t + i * 400, i % 2 === 1);
+    drawSprite(ctx, `staff_${f.id}`, x, barY - 2, scale, t + i * 400, i % 2 === 1);
   });
 
   // patrons at tables
