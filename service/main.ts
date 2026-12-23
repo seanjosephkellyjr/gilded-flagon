@@ -15,6 +15,7 @@ import {
   applyAction, createState, migrate, tick,
   type GameState,
 } from "../shared/engine";
+import { rescueCorruptState } from "../shared/engine";
 import {
   emptyCache, syncVillage, type SyncResult, type TavernSummary,
   type VillageCache, type VillageDeps,
@@ -52,7 +53,12 @@ function loadState(): GameState {
     if (JSON.stringify(migrated) !== JSON.stringify(raw)) saveState(migrated);
     return migrated;
   } catch {
-    const fresh = createState(Date.now());
+    const now = Date.now();
+    // Keep the ruined page: copy it aside before starting a fresh ledger.
+    try {
+      fs.copyFileSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
+    } catch { /* best effort */ }
+    const fresh = rescueCorruptState(now);
     saveState(fresh);
     return fresh;
   }
