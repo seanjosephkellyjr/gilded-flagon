@@ -46,10 +46,10 @@ body {
   min-height: -webkit-fill-available;
   min-height: 100dvh;
   background: var(--gf-oak-grad);
-  border: 14px solid #3a2212;
-  /* Framed art is sliced at its corners (32px) and tiled along edges, never
-     stretched whole; image-rendering keeps the pixel art crisp. */
-  border-image: url("./assets/ui2/panel-frame.png") 32 fill / 14px repeat;
+  border: 16px solid #3a2212;
+  /* The kit frame is 16px thick on all sides; slice and border-width are
+     equal so its pixels land 1:1 - the corners stay square, edges tile. */
+  border-image: url("./assets/ui2/panel-frame.png") 16 fill / 16px stretch;
   image-rendering: pixelated;
   position: relative;
 }
@@ -57,9 +57,9 @@ body {
 .gf-barrel {
   position: absolute;
   bottom: -2px;
-  width: 32px;
-  height: 32px;
-  background: url("./assets/sprites/decor.png") -48px 0 / 64px 48px no-repeat;
+  width: 56px;
+  height: 56px;
+  background: url("./assets/sprites/decor.png") -168px 0 / 224px 168px no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
   z-index: 1;
@@ -79,17 +79,49 @@ body {
      stay square, edges tile, the CSS fill is the face the text sits on. */
   color: var(--gf-ink);
   text-shadow: 0 1px 0 rgba(255, 244, 220, .6);
-  border: 12px solid transparent;
-  border-image: url("./assets/ui2/sign.png") 12 14 / 12px 14px stretch;
+  /* Frame art sliced at its true 5px thickness, drawn at 5px: 1:1, never
+     squashed. The face is the CSS parchment fill. */
+  border: 0 solid transparent;
+  border-width: 5px 5px 0 5px;
+  border-image: url("./assets/ui2/sign-frame.png") 5 5 0 5 / 5px 5px 0 5px stretch;
   background: var(--gf-parch-plate);
   background-clip: padding-box;
   image-rendering: pixelated;
-  padding: .35rem .8rem;
-  min-height: 44px;
+  padding: 12px 1.6rem 13px;
+  min-height: 40px;
+  max-width: 340px;
+  align-self: flex-start;
+  position: relative;
+}
+/* Ropes + crest crown the sign 1:1; the carved base sits at its foot 1:1.
+   These are fixed-size art, never scaled (the mockup's hanging sign). */
+.gf-sign::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 15px;
+  background: url("./assets/ui2/sign-crest.png") no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.gf-sign::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 13px;
+  background: url("./assets/ui2/sign-base.png") no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 /* Stat plaques: parchment plate, oak frame, bold dark-ink numbers. */
-.gf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .5rem; }
+.gf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
 .gf-stat {
   /* Plaque art 64x28 sliced at its corner ornaments (8x10); the center is a
      flat CSS parchment fill, so the ornaments never stretch. */
@@ -98,25 +130,35 @@ body {
   background: var(--gf-parch-plate);
   background-clip: padding-box;
   image-rendering: pixelated;
-  padding: .35rem .6rem;
+  padding: .3rem .5rem;
+  min-height: 28px;
   text-align: center;
 }
+.gf-stat-line { display: flex; align-items: center; justify-content: center; gap: .35rem; min-width: 0; }
 .gf-stat-v {
+  font-family: Georgia, "Times New Roman", serif;
   font-size: 1.15rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--gf-ink);
+  white-space: nowrap;
 }
 .gf-stat-k {
-  font-size: .68rem;
+  font-size: .66rem;
   text-transform: uppercase;
-  letter-spacing: .05em;
+  letter-spacing: .04em;
   color: var(--gf-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.gf-stat-lv .gf-stat-k { padding-right: 16px; }
+.gf-ico { width: 16px; height: 16px; flex-shrink: 0; image-rendering: pixelated; }
 
-/* Tavern scene in its carved frame. */
+/* Tavern scene in its carved frame: a wide 16:6 view (mockup). */
 .gf-scene {
   width: 100%;
+  aspect-ratio: 16 / 6;
   display: block;
   border-radius: 10px;
   border: 8px solid var(--gf-oak);
@@ -125,15 +167,16 @@ body {
   touch-action: manipulation;
 }
 
-/* Tabs: hanging oak signs from the kit sheet - top frame unlit, bottom
-   frame lit. Slice-swap like the buttons; flat fill inside the padding box.
-   They hang from a rope: a CSS line under the row, ring-rope rings per tab.
-   flex-wrap is what keeps all six visible at 360px (no clipped tabs). */
+/* Tabs: hanging oak signs from the kit sheet. The rope is a CSS line; each
+   tab hangs from a ring and scrolls in ONE row (never wraps - wrapped rows
+   would put rings over the row below). */
+.gf-tabs { order: 3; }
 .oc-sdk-tabs {
   gap: .4rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
   position: relative;
-  padding-top: 14px;
+  padding-top: 16px;
 }
 .oc-sdk-tabs::before {
   content: "";
@@ -150,21 +193,30 @@ body {
    Unselected slice = top (unlit) frame; selected = bottom (lit) frame. */
 .oc-sdk-tabs .oc-sdk-tab {
   border: 0 solid transparent !important;
-  border-width: 0 12px !important;
-  /* No `fill` on the unlit frame: its sides frame the tab, and the mockup's
-     dark-oak face comes from the CSS background below. */
-  border-image: url("./assets/ui2/tab.png") 0 8 24 8 / 0 12px stretch !important;
+  /* Unlit frame art is 48x14: 3px top/bottom, 6px rails - drawn at exactly
+     that, so the frame lands 1:1. No `fill`: the dark-oak face is CSS. */
+  border-width: 3px 6px 3px 6px !important;
+  border-image: url("./assets/ui2/tab-unlit.png") 3 6 3 6 / 3px 6px 3px 6px stretch !important;
   background: var(--gf-oak-mid) !important;
   background-clip: padding-box !important;
   border-radius: 0 !important;
-  padding: .4rem .5rem;
-  min-height: 44px;
+  padding: .3rem .55rem;
+  min-height: 56px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: .72rem;
   font-weight: 600;
   font-family: Georgia, "Times New Roman", serif;
   color: var(--gf-cream) !important;
   image-rendering: pixelated;
   position: relative;
 }
+.gf-tab-ico { width: 24px; height: 24px; flex-shrink: 0; image-rendering: pixelated; }
 /* The ring each tab hangs from on the rope. */
 .oc-sdk-tabs .oc-sdk-tab::before {
   content: "";
@@ -178,7 +230,9 @@ body {
   image-rendering: pixelated;
 }
 .oc-sdk-tabs .oc-sdk-tab[aria-selected="true"] {
-  border-image: url("./assets/ui2/tab.png") 24 8 0 8 fill / 0 12px stretch !important;
+  /* Lit frame art is 48x15: 4px top, 6px rails, 3px bottom - drawn 1:1. */
+  border-width: 4px 6px 3px 6px !important;
+  border-image: url("./assets/ui2/tab-lit.png") 4 6 3 6 fill / 4px 6px 3px 6px stretch !important;
   background: var(--gf-parch-plate) !important;
   color: var(--gf-ink) !important;
   box-shadow: 0 0 10px rgba(255, 215, 106, .55);
@@ -197,6 +251,7 @@ body {
   background: var(--gf-red);
   background-clip: padding-box;
   image-rendering: pixelated;
+  min-height: 24px;
   --foreground: var(--gf-cream);
   --muted-foreground: var(--gf-parch);
   color: var(--gf-cream);
@@ -204,19 +259,24 @@ body {
 .gf-events .gf-row { border-bottom-color: rgba(242, 227, 192, .25); }
 
 /* Anchor the ribbon directly under the scene (DOM order is events-then-scene;
-   flex order rearranges without touching markup). */
+   flex order rearranges without touching markup). Scene above the tabs, tabs
+   above the content sheet - the mockup's stack. */
 .gf-hero { order: 1; position: relative; }
 .gf-events { order: 2; }
 .gf-events:empty { display: none; }
-.oc-sdk-tabs { order: 3; }
-.gf-body { order: 4; }
+.gf-body { order: 5; }
 
 /* The content sheet: aged parchment with dark ink. */
 .gf-body {
   display: flex;
   flex-direction: column;
   gap: .6rem;
-  background: url("./assets/ui/parchment.png") center / cover, var(--gf-parch-grad);
+  /* Flat parchment like the mockup: a scaled tile texture read as scattered
+     light blocks, so the sheet is a plain CSS fill + soft gradient. */
+  background-color: var(--gf-parch);
+  background-image: var(--gf-parch-grad);
+  background-repeat: no-repeat;
+  background-position: center;
   color: var(--gf-ink);
   border: 3px solid var(--gf-oak);
   border-radius: 12px;
@@ -252,10 +312,10 @@ body {
 /* --- ui2 furniture kit: candles, banners, filigree, gauge, plaques ------ */
 .gf-candle {
   position: absolute;
-  top: 42%;
-  width: 30px;
-  height: 30px;
-  background: url("./assets/ui2/candle.png") 0 0 / 30px 120px no-repeat;
+  top: 38%;
+  width: 44px;
+  height: 44px;
+  background: url("./assets/ui2/candle.png") 0 0 / 44px 176px no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
   z-index: 2;
@@ -264,9 +324,9 @@ body {
 }
 @keyframes gf-candle-flicker {
   0% { background-position: 0 0; }
-  25% { background-position: 0 -30px; }
-  50% { background-position: 0 -60px; }
-  75% { background-position: 0 -90px; }
+  25% { background-position: 0 -44px; }
+  50% { background-position: 0 -88px; }
+  75% { background-position: 0 -132px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gf-candle { animation: none; }
@@ -288,31 +348,31 @@ body {
 }
 .gf-lion {
   position: absolute;
-  width: 13px;
-  height: 26px;
+  width: 24px;
+  height: 48px;
   background: url("./assets/ui2/lion-banner.png") center / contain no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
   z-index: 2;
 }
-.gf-lion-tl { top: -6px; left: -6px; }
-.gf-lion-tr { top: -6px; right: -6px; transform: scaleX(-1); }
-.gf-lion-bl { bottom: -6px; left: -6px; transform: scaleY(-1); }
-.gf-lion-br { bottom: -6px; right: -6px; transform: scale(-1); }
+.gf-lion-tl { top: 12px; left: -30px; }
+.gf-lion-tr { top: 12px; right: -30px; transform: scaleX(-1); }
+.gf-lion-bl { bottom: -10px; left: -30px; transform: scaleY(-1); }
+.gf-lion-br { bottom: -10px; right: -30px; transform: scale(-1); }
 .gf-body { position: relative; }
 .gf-filigree {
   position: absolute;
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   background: url("./assets/ui2/parchment-edge.png") center / contain no-repeat;
-  opacity: .85;
+  opacity: 1;
   pointer-events: none;
   image-rendering: pixelated;
 }
-.gf-filigree-tl { top: 3px; left: 3px; }
-.gf-filigree-tr { top: 3px; right: 3px; transform: scaleX(-1); }
-.gf-filigree-bl { bottom: 3px; left: 3px; transform: scaleY(-1); }
-.gf-filigree-br { bottom: 3px; right: 3px; transform: scale(-1); }
+.gf-filigree-tl { top: 4px; left: 4px; }
+.gf-filigree-tr { top: 4px; right: 4px; transform: scaleX(-1); }
+.gf-filigree-bl { bottom: 4px; left: 4px; transform: scaleY(-1); }
+.gf-filigree-br { bottom: 4px; right: 4px; transform: scale(-1); }
 /* Festival gauge: gold bracket caps, dark oak slot, gold-ale fill. */
 .oc-sdk-progress { position: relative; }
 .oc-sdk-progress-track {
@@ -347,14 +407,16 @@ body {
 /* Section label on its ribbon (festival card header). */
 .gf-ribbon {
   display: block;
-  width: fit-content;
+  width: 100%;
   max-width: 100%;
   margin: .45rem auto .1rem;
+  text-align: center;
   padding: .2rem 1.7rem;
   border: 10px solid transparent;
   border-image: url("./assets/ui2/festival-ribbon.png") 10 12 / 10px 12px stretch;
   background: var(--gf-red);
   background-clip: padding-box;
+  min-height: 24px;
   /* !important: .gf-hint (the separator base class) comes later in this
      sheet and would paint the ribbon label dark on red. */
   color: var(--gf-cream) !important;
@@ -362,7 +424,36 @@ body {
   font-weight: 700;
   image-rendering: pixelated;
 }
-/* Staff ledger: portrait ring, coin by the price, chapter plaque. */
+/* Staff ledger: portrait ring with the sprite inside, coin by the price. */
+.gf-portrait {
+  width: 100px;
+  height: 100px;
+  flex-shrink: 0;
+  margin-right: .5rem;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, var(--gf-parch-plate), var(--gf-parch-edge) 74%, #cbb27f 100%);
+  box-shadow: 0 0 0 5px #6e4a26, 0 0 0 8px #33200f, inset 0 -10px 18px rgba(90, 64, 40, .35);
+  position: relative;
+}
+.gf-portrait::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: url("./assets/ui2/portrait-ring.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.gf-portrait-face {
+  width: 64px;
+  height: 96px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
 .gf-avatar {
   width: 30px;
   height: 30px;
@@ -424,28 +515,53 @@ body {
   background: url("./assets/sprites/icons.png") 0 -16px / 64px 96px no-repeat;
   image-rendering: pixelated;
 }
-.gf-hint { color: var(--gf-ink-muted); font-size: .8rem; text-align: center; margin-top: .4rem; }
+/* Section headings on the sheet: centered serif with gold filigree flourishes
+   (the mockup's "Hire Tavern Staff"). */
+.gf-hint {
+  color: var(--gf-ink);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+  margin-top: .4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+}
+.gf-hint::before, .gf-hint::after {
+  content: "❧";
+  color: var(--gf-trim);
+  font-size: .95rem;
+}
+.gf-hint::after { transform: scaleX(-1); }
+/* The festival ribbon reuses .gf-hint - keep its ribbon paint and place. */
+.gf-ribbon {
+  font-size: .95rem !important;
+  margin: .45rem auto .1rem !important;
+  gap: .5rem;
+}
 
 /* Oak buttons with gold trim; parchment variants for buttons on the sheet.
    The SDK styles variants at [data-variant]:hover specificity from a stylesheet
    injected after this one, so the core paint properties are !important.
-   Trim is the button art sliced at its corners (48x60 sheet = 3 stacked
-   48x20 frames: normal rows 0-20, hover 20-40, pressed 40-60); each state
-   swaps the slice, so corners never smear and text has CSS padding. */
+   The frame art is the 48x11 oak plate sliced at its true 3px thickness and
+   drawn at 3px - 1:1, never squashed; each state swaps to its own art. */
 button.oc-sdk-btn {
   background: var(--gf-oak-grad) !important;
   color: var(--gf-cream) !important;
-  border: 6px solid transparent !important;
-  border-image: url("./assets/ui2/button.png") 8 8 48 8 fill / 6px stretch !important;
+  border: 3px solid transparent !important;
+  border-image: url("./assets/ui2/btn-normal.png") 3 3 3 3 / 3px stretch !important;
   image-rendering: pixelated;
   border-radius: 0;
   padding: 0 16px;
   min-height: 44px;
   font-weight: 700;
+  font-family: Georgia, "Times New Roman", serif;
   text-shadow: 0 1px 1px rgba(0, 0, 0, .6);
 }
-button.oc-sdk-btn:hover { border-image-slice: 28 8 28 8 !important; }
-button.oc-sdk-btn:active { border-image-slice: 48 8 8 8 !important; }
+button.oc-sdk-btn:hover { border-image: url("./assets/ui2/btn-hover.png") 3 3 3 3 / 3px stretch !important; }
+button.oc-sdk-btn:active { border-image: url("./assets/ui2/btn-pressed.png") 3 3 3 3 / 3px stretch !important; }
 button.oc-sdk-btn[data-variant="secondary"] {
   background: var(--gf-oak-mid) !important;
   color: var(--gf-cream) !important;
@@ -471,30 +587,35 @@ button.oc-sdk-btn[data-variant="destructive"] {
   border: 2px solid var(--gf-glow) !important;
   border-image: none !important;
 }
+/* An enabled outline button is fully opaque ink on parchment (AA). */
+button.oc-sdk-btn[data-variant="outline"]:not([disabled]) { opacity: 1 !important; }
 
-/* Inputs: dark ink on solid parchment, visible border, 16px. */
+/* Inputs: dark ink on solid parchment, oak-frame art at its true 3px (1:1). */
 .oc-sdk-field-label { color: var(--gf-ink); font-weight: 600; }
 .oc-sdk-field-note { color: var(--gf-ink-muted); }
 .oc-sdk-input {
   background: var(--gf-parch-plate);
+  background-clip: padding-box;
   color: var(--gf-ink);
-  border: 2px solid var(--gf-oak);
-  border-radius: 8px;
+  border: 3px solid transparent;
+  border-image: url("./assets/ui2/btn-normal.png") 3 3 3 3 / 3px stretch;
+  image-rendering: pixelated;
+  border-radius: 0;
   font-size: 16px;
   min-height: 44px;
 }
 
-/* Progress text sits on parchment: dark ink (AA). The trough/fill paint is
-   the festival-gauge rules above - no second, conflicting gauge here. */
-/* Gauge text sits over the dark oak trough: cream with an ink shadow. */
+/* Progress text sits on parchment: dark ink (AA), serif. The trough/fill
+   paint is the festival-gauge rules above - no second, conflicting gauge. */
 .oc-sdk-progress-label {
-  color: var(--gf-cream);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+  color: var(--gf-ink) !important;
+  font-weight: 600;
+  font-family: Georgia, "Times New Roman", serif;
 }
 .oc-sdk-progress-value {
-  color: var(--gf-cream);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
+  color: var(--gf-ink) !important;
   font-weight: 700;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
 /* Badges: dark ink on a parchment plate (SDK tone rules are [data-tone]-specific). */
@@ -554,19 +675,67 @@ canvas {
   -webkit-touch-callout: none;
 }
 
+/* Phone bottom furniture: bunting across the tavern, lanterns at the ends.
+   Desktop keeps its barrels; the phone mockup closes with these. */
+.gf-bunting {
+  display: none;
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 30px;
+  height: 22px;
+  background: conic-gradient(from -135deg at 50% 0, var(--gf-red) 0 90deg, transparent 90deg 360deg),
+              conic-gradient(from -135deg at 50% 0, var(--gf-gold) 0 90deg, transparent 90deg 360deg);
+  background-size: 32px 22px, 32px 22px;
+  background-position: 0 0, 16px 0;
+  background-repeat: repeat-x, repeat-x;
+  pointer-events: none;
+  z-index: 1;
+}
+.gf-lantern {
+  display: none;
+  position: absolute;
+  bottom: 6px;
+  width: 26px;
+  height: 26px;
+  background: url("./assets/ui2/candle.png") 0 -44px / 26px 104px no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+.gf-lantern-l { left: 4px; }
+.gf-lantern-r { right: 4px; }
+
 @media (max-width: 420px) {
-  .gf-stats { grid-template-columns: repeat(2, 1fr); }
+  .gf-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; }
+  .gf-stat { padding: .2rem .25rem; }
+  .gf-stat-v { font-size: .8rem; }
+  .gf-stat-k { font-size: .5rem; letter-spacing: 0; }
+  .gf-ico { width: 12px; height: 12px; }
   .gf-root { padding: 10px; gap: .45rem; }
   .gf-barrel { display: none; }
+  .gf-lion { display: none; }
+  .gf-bunting, .gf-lantern { display: block; }
+  .gf-scene { aspect-ratio: 16 / 9; }
+  .gf-portrait { width: 76px; height: 76px; margin-right: .35rem; }
+  .gf-tab-ico { width: 24px; height: 24px; }
+  /* Mockup phone tabs: one row, icon over label, ~52px tiles. */
+  .oc-sdk-tabs .oc-sdk-tab {
+    padding: .25rem .4rem;
+    font-size: .6rem;
+    min-height: 56px;
+  }
   .gf-row { flex-wrap: wrap; }
   .gf-row-main { flex: 1 1 calc(100% - 42px); }
   .gf-row-side { flex: 1 1 100%; justify-content: flex-end; margin-top: .3rem; }
   /* Sheet pinned to the board with a wax dot at the top. */
   .gf-body {
-    background:
+    background-image:
       radial-gradient(circle at 50% 10px, var(--gf-red) 0 3px, #6e1c12 4px, transparent 5px),
-      url("./assets/ui/parchment.png") center / cover,
       var(--gf-parch-grad);
+    background-size: auto, cover;
+    background-repeat: no-repeat, no-repeat;
+    background-position: top center, center;
   }
 }
 </style>

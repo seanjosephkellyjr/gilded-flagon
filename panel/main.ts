@@ -139,7 +139,7 @@ el("i", "gf-crest", hero);
 el("i", "gf-candle gf-candle-l", hero);
 el("i", "gf-candle gf-candle-r", hero);
 for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-lion gf-lion-${c}`, hero);
-const tabsBox = el("div", "", shell);
+const tabsBox = el("div", "gf-tabs", shell);
 const contentBox = el("div", "gf-body", shell);
 for (const c of ["tl", "tr", "bl", "br"]) el("i", `gf-filigree gf-filigree-${c}`, contentBox);
 el("i", "gf-barrel gf-barrel-l", shell);
@@ -148,6 +148,10 @@ const modalBox = el("div", "gf-modal", shell);
 modalBox.style.display = "none";
 const toastBox = el("div", "gf-toast", shell);
 toastBox.style.display = "none";
+// Phone bottom furniture: bunting over the festival road, lanterns at the ends.
+el("i", "gf-bunting", shell);
+el("i", "gf-lantern gf-lantern-l", shell);
+el("i", "gf-lantern gf-lantern-r", shell);
 
 let toastTimer = 0;
 function toast(msg: string): void {
@@ -235,15 +239,17 @@ function renderStats(): void {
   const s = app.state;
   sign.textContent = s.settings.tavernName || "The Gilded Flagon";
   const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
-  stat(fmt(s.coins), `${fmt(totalCps(s, app.now))}/s · ${era.name}`);
-  stat(`${Math.round(effMood(s))}%`, `${patrons(s)} patrons`);
-  stat(`${s.gems}`, "gems");
-  stat(fmt(s.renown), `renown · ch. ${s.chapters + 1}`);
+  stat(fmt(s.coins), `${fmt(totalCps(s, app.now))}/s · ${era.name}`, "icon.coin3");
+  stat(`${Math.round(effMood(s))}%`, `${patrons(s)} patrons`, "icon.heart");
+  stat(`${s.gems}`, "gems", "icon.gem");
+  stat(fmt(s.renown), `renown · ch. ${s.chapters + 1}`, "icon.crown");
 }
 
-function stat(v: string, k: string): void {
+function stat(v: string, k: string, icon: string): void {
   const box = el("div", "gf-stat", statsBox);
-  el("div", "gf-stat-v", box).textContent = v;
+  const line = el("div", "gf-stat-line", box);
+  paintSprite(el("i", "gf-ico", line), icon, 1);
+  el("div", "gf-stat-v", line).textContent = v;
   el("div", "gf-stat-k", box).textContent = k;
   if (k.includes("ch. ")) box.classList.add("gf-stat-lv");
 }
@@ -307,6 +313,25 @@ function renderTabs(): void {
     activeId: app.tab,
     onChange: (id) => { app.tab = id; app.armsPrestige = false; renderTabs(); renderTab(); },
   });
+  paintTabIcons();
+}
+
+/* Tab icons from the kit sheet (mockup: every tab carries its sigil). */
+const TAB_ICONS: Record<string, string> = {
+  Tavern: "icon.ale", Staff: "icon.heart", Upgrades: "icon.hammer",
+  Journal: "icon.scroll", Village: "icon.crown", Chronicles: "icon.banner",
+  Renown: "icon.star",
+};
+function paintTabIcons(): void {
+  for (const b of Array.from(tabsBox.querySelectorAll("button"))) {
+    if (b.querySelector(".gf-tab-ico")) continue;
+    const name = TAB_ICONS[(b.textContent ?? "").trim()];
+    if (!name) continue;
+    const ico = document.createElement("i");
+    ico.className = "gf-tab-ico";
+    b.insertBefore(ico, b.firstChild);
+    paintSprite(ico, name, 2);
+  }
 }
 
 // A full rebuild every poll destroys input focus and churns the DOM. Rebuild
@@ -330,13 +355,33 @@ function renderTabIfChanged(): void {
 }
 
 function renderTab(): void {
-  contentBox.innerHTML = "";
+  // Clear the sheet but keep the filigree corners (parchment-edge art).
+  contentBox.querySelectorAll(":scope > :not(.gf-filigree)").forEach((n) => n.remove());
   if (app.tab === "tavern") renderTavern();
   else if (app.tab === "staff") renderStaff();
   else if (app.tab === "upgrades") renderUpgrades();
   else if (app.tab === "journal") renderJournal();
   else if (app.tab === "village") renderVillage();
   else renderChronicles();
+  festivalFooter();
+}
+
+/** Festival ribbon + village gauge, pinned to the foot of every tab (mockup). */
+function festivalFooter(): void {
+  const s = app.state;
+  const target = festivalTarget(festivalWeekNow());
+  const f = app.village?.festival;
+  const total = f ? f.total : 0;
+  const me = f ? f.me : Math.round(s.counts.festivals);
+  const box = el("div", "gf-festival", contentBox);
+  el("div", "gf-hint gf-ribbon", box).textContent = "Village Festival";
+  // Goals compound weekly, so raw totals run huge; lead with the percent and
+  // use the engine's own suffix formatter (same one the coin plaque uses).
+  const pct = Math.min(100, Math.round((total / Math.max(1, target)) * 100));
+  mountProgress(box, {
+    value: pct,
+    label: `${pct}% of goal (${fmt(total)} of ${fmt(target)}) — your share ${fmt(me)}`,
+  });
 }
 
 function row(parent: HTMLElement, title: string, desc: string): { main: HTMLElement; side: HTMLElement } {
@@ -353,6 +398,28 @@ function lvBadge(main: HTMLElement, text: string): void {
   const title = main.querySelector<HTMLElement>(".gf-row-title");
   if (!title) return;
   el("span", "gf-lv", title).textContent = text;
+}
+
+/** Paint an element with one manifest sprite, `scale`x nearest-neighbor. */
+function paintSprite(node: HTMLElement, name: string, scale: number): void {
+  const paint = (): boolean => {
+    const a = assets[spriteKey(name)];
+    const img = a ? images[a.file] : undefined;
+    if (!a || !img || !img.complete || img.naturalWidth === 0) return false;
+    node.style.backgroundImage = `url(./assets/${a.file})`;
+    node.style.backgroundPosition = `${-a.x * scale}px ${-a.y * scale}px`;
+    node.style.backgroundSize = `${img.naturalWidth * scale}px auto`;
+    return true;
+  };
+  if (!paint()) window.setTimeout(paint, 400);
+}
+
+/** Portrait ring with the character sprite inside (mockup staff/leaderboard rows). */
+function portraitRing(parent: HTMLElement, sprite: string, title: string): HTMLElement {
+  const ring = el("span", "gf-portrait", parent);
+  ring.title = title;
+  paintSprite(el("i", "gf-portrait-face", ring), sprite, 4);
+  return ring;
 }
 
 const bulkCost = (id: string, owned: number, count: number): number => {
@@ -393,7 +460,7 @@ function renderTavern(): void {
   const gain = renownGain(s);
   const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
   const prestige = row(stack, "Begin a New Chapter",
-    `Trade this chapter's coin for +${gain} renown (${fmt(s.chapterLifetime)} lifetime ÷ 1M, √). Renown buys permanent relics and new eras.`);
+    `Trade this chapter's coin for +${gain} renown (this chapter earned ${fmt(s.chapterLifetime)}). Renown buys permanent relics and new eras.`);
   if (gain <= 0) {
     el("div", "gf-muted", prestige.side).textContent = "not yet";
   } else if (!app.armsPrestige) {
@@ -484,11 +551,9 @@ function renderStaff(): void {
       return;
     }
     const r = row(stack, f.name, `${f.desc} · ${fmt(f.cps)}/s each`);
-    const av = el("img", "gf-avatar") as HTMLImageElement;
-    av.src = "./assets/ui2/portrait-ring.png";
-    av.alt = "";
-    av.title = f.name;
-    r.main.parentElement?.insertBefore(av, r.main);
+    const SPRITE_ID: Record<string, string> = { chef: "master-chef", stable: "stable-hand" };
+    const ring = portraitRing(r.main.parentElement!, `staff_${SPRITE_ID[f.id] ?? f.id}`, f.name);
+    r.main.parentElement!.insertBefore(ring, r.main);
     lvBadge(r.main, String(owned));
     const coin = el("img", "gf-coin") as HTMLImageElement;
     coin.src = "./assets/ui2/coin-stack.png";
@@ -579,9 +644,8 @@ function renderVillage(): void {
   }
 
   if (v.festival) {
-    const f = v.festival;
-    mountSeparatorHere(stack, "Village festival", "gf-hint gf-ribbon");
-    mountProgress(stack, { value: Math.min(100, Math.round((f.total / Math.max(1, f.target)) * 100)), label: `${fmt(f.total)} of ${fmt(f.target)} — your share ${fmt(f.me)}` });
+    // Ribbon + gauge render on every tab's foot (festivalFooter); here the
+    // village keeps the coin-giving row.
     const r = row(stack, "Add coin to the goal", "Everyone is rewarded when the village reaches the target.");
     let amount = Math.max(100, Math.round(s.coins * 0.05));
     mountTextField(r.side, {
@@ -598,11 +662,10 @@ function renderVillage(): void {
   for (const t of v.taverns) {
     const era = ERAS.find((e) => e.id === t.era)?.name ?? t.era;
     const r = row(stack, `#${t.rank} ${t.name}${t.you ? " (you)" : ""}`, `${era} · ${fmt(t.wealth)} coins · mood ${Math.round(t.mood)}% · seen ${ago(t.lastSeen)}`);
-    const av = el("img", "gf-avatar") as HTMLImageElement;
-    av.src = "./assets/ui2/portrait-ring.png";
-    av.alt = "";
-    av.title = t.name;
-    r.main.parentElement?.insertBefore(av, r.main);
+    let seed = 0;
+    for (const ch of t.login) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const ring = portraitRing(r.main.parentElement!, `patron.${PATRON_KINDS[seed % PATRON_KINDS.length]}`, t.name);
+    r.main.parentElement!.insertBefore(ring, r.main);
     if (!t.you) {
       mountButton(r.side, { label: "Visit", variant: "outline", onClick: () => void visitCard(t) });
       mountButton(r.side, { label: `Tip ${fmt(t.tipAmount)}`, variant: "outline", disabled: s.coins < t.tipAmount, onClick: () => void doAction({ type: "sendTip", login: t.login }).then((res) => { if (res.ok) toast("Tip packed for the road."); }) });
