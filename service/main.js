@@ -627,7 +627,16 @@ var STATE_SCHEMA = 2;
 var clone = (s) => JSON.parse(JSON.stringify(s));
 var clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 var randBetween = (rng, lo, hi) => lo + rng() * (hi - lo);
-var dayKey = (t) => new Date(t).toISOString().slice(0, 10);
+var dayKey = (t) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+var dayKeyYesterday = (t) => {
+  const d = new Date(t);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - 1);
+  return dayKey(d.getTime());
+};
 function fmt(n) {
   if (!isFinite(n))
     return "∞";
@@ -708,6 +717,11 @@ function tapValue(s, now) {
 }
 var renownGain = (s) => Math.floor(Math.sqrt(s.chapterLifetime / 1e6));
 var fmtTipAmount = (s) => Math.max(K.tipGiveBase, Math.round(s.coins * K.tipGiveShare));
+function rescueCorruptState(now) {
+  const s = createState(now);
+  pushJournal(s, now, "\uD83D\uDD6F️ The old ledger was found in tatters and could not be read. A fresh one was begun — the ruined page was set aside in the cellar.", "system");
+  return s;
+}
 var festivalWeekIndex = (t) => Math.max(0, Math.floor((t - K.week0Ms) / K.weekMs));
 function festivalTarget(week) {
   return Math.round(K.festivalBaseTarget * Math.pow(K.festivalGrowth, week));
@@ -1086,7 +1100,7 @@ function applyAction(state, now, action) {
       const today = dayKey(now);
       if (s.daily.lastClaimDay === today)
         return fail("The steward has already paid you today.");
-      const yesterday = dayKey(now - 86400000);
+      const yesterday = dayKeyYesterday(now);
       s.daily.streak = s.daily.lastClaimDay === yesterday ? s.daily.streak + 1 : 1;
       s.daily.lastClaimDay = today;
       s.counts.streakMax = Math.max(s.counts.streakMax, s.daily.streak);
@@ -1347,6 +1361,7 @@ async function mergeFestivalAndPut(deps, repo, now, me, coins) {
 }
 async function syncVillage(state, cache, deps, now) {
   let s = state;
+  const reapply = [];
   const repo = s.settings.repo;
   const me = s.village.login;
   let offline = false;
@@ -1397,6 +1412,8 @@ async function syncVillage(state, cache, deps, now) {
           const r = applyGifts(s, docs, now);
           s = r.state;
           collectedGifts = r.collected.length;
+          if (r.collected.length)
+            reapply.push((cur) => applyGifts(cur, docs, now).state);
           for (const g of r.collected) {
             const entry = byId.get(g.id);
             if (entry?.sha) {
@@ -1411,6 +1428,8 @@ async function syncVillage(state, cache, deps, now) {
           const r = applyTips(s, docs, now);
           s = r.state;
           collectedTips = r.collected.length;
+          if (r.collected.length)
+            reapply.push((cur) => applyTips(cur, docs, now).state);
           for (const t of r.collected) {
             const entry = byId.get(t.id);
             if (entry?.sha) {
@@ -1452,13 +1471,16 @@ async function syncVillage(state, cache, deps, now) {
         break;
       }
     }
-    if (flushed.length)
+    if (flushed.length) {
       s = markFlushed(s, flushed);
+      reapply.push((cur) => markFlushed(cur, flushed));
+    }
   }
   if (festival) {
     const total = Object.values(festival.contributions ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
     if (festival.weekStart === festivalWeekStart(week) && total >= festival.target) {
       s = applyAction(s, now, { type: "festivalReward", week }).state;
+      reapply.push((cur) => applyAction(cur, now, { type: "festivalReward", week }).state);
     }
   }
   if (me && !offline) {
@@ -1466,6 +1488,7 @@ async function syncVillage(state, cache, deps, now) {
       await putFile(deps, repo, `village/taverns/${me}.json`, buildSummary(s, s.settings.tavernName || me, now), `tavern update: ${me}`);
       published = true;
       s = applyAction(s, now, { type: "published" }).state;
+      reapply.push((cur) => applyAction(cur, now, { type: "published" }).state);
     } catch (e) {
       notes.push("Cannot publish your tavern (no write access?) — village stays read-only.");
       deps.log(`village publish failed: ${String(e)}`);
@@ -1481,7 +1504,7 @@ async function syncVillage(state, cache, deps, now) {
     festivalWeek: week,
     publishedAt: published ? now : cache.publishedAt
   };
-  return { state: s, cache: out, flushed, collectedGifts, collectedTips, published };
+  return { state: s, cache: out, flushed, collectedGifts, collectedTips, published, reapply };
 }
 
 // shared/status.ts
@@ -1601,7 +1624,11 @@ function loadState() {
       saveState(migrated);
     return migrated;
   } catch {
-    const fresh = createState(Date.now());
+    const now = Date.now();
+    try {
+      fs.copyFileSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
+    } catch {}
+    const fresh = rescueCorruptState(now);
     saveState(fresh);
     return fresh;
   }
@@ -1687,7 +1714,10 @@ function runSync() {
   lastSyncAt = Date.now();
   syncing = syncVillage(state, cache, deps, Date.now()).then((r) => {
     cache = r.cache;
-    saveState(r.state);
+    let live = state;
+    for (const op of r.reapply)
+      live = op(live);
+    saveState(live);
     try {
       atomicWrite(CACHE_FILE, JSON.stringify(r.cache));
     } catch {}
@@ -1695,7 +1725,7 @@ function runSync() {
   }).catch((e) => {
     cache = { ...cache, offline: true, note: "The village is quiet (offline)." };
     console.error("sync crashed", e);
-    return { state, cache, flushed: [], collectedGifts: 0, collectedTips: 0, published: false };
+    return { state, cache, flushed: [], collectedGifts: 0, collectedTips: 0, published: false, reapply: [] };
   }).finally(() => {
     syncing = null;
   });

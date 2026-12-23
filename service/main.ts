@@ -136,7 +136,11 @@ function runSync(): Promise<SyncResult> {
   syncing = syncVillage(state, cache, deps, Date.now())
     .then((r) => {
       cache = r.cache;
-      saveState(r.state);
+      // Actions taken while the sync was in flight must survive: replay the
+      // sync's ledger ops on the live state, not the snapshot it started from.
+      let live = state;
+      for (const op of r.reapply) live = op(live);
+      saveState(live);
       try { atomicWrite(CACHE_FILE, JSON.stringify(r.cache)); } catch { /* best effort */ }
       return r;
     })
@@ -144,7 +148,7 @@ function runSync(): Promise<SyncResult> {
       // Belt over the belt: syncVillage never throws.
       cache = { ...cache, offline: true, note: "The village is quiet (offline)." };
       console.error("sync crashed", e);
-      return { state, cache, flushed: [], collectedGifts: 0, collectedTips: 0, published: false };
+      return { state, cache, flushed: [], collectedGifts: 0, collectedTips: 0, published: false, reapply: [] };
     })
     .finally(() => { syncing = null; });
   return syncing;

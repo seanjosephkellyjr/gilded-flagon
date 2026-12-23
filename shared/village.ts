@@ -33,6 +33,12 @@ export interface VillageCache {
   publishedAt: number;
 }
 
+/**
+ * A ledger operation the sync applied to its snapshot, replayable on the live
+ * state so actions taken during the (async) sync are never lost.
+ */
+export type ReapplyOp = (s: GameState) => GameState;
+
 export interface SyncResult {
   state: GameState;
   cache: VillageCache;
@@ -40,6 +46,7 @@ export interface SyncResult {
   collectedGifts: number;
   collectedTips: number;
   published: boolean;
+  reapply: ReapplyOp[];
 }
 
 export function emptyCache(repo: string): VillageCache {
@@ -136,6 +143,7 @@ export async function syncVillage(
   state: GameState, cache: VillageCache, deps: VillageDeps, now: number,
 ): Promise<SyncResult> {
   let s = state;
+  const reapply: ReapplyOp[] = [];
   const repo = s.settings.repo;
   const me = s.village.login;
   let offline = false;
@@ -187,6 +195,7 @@ export async function syncVillage(
           const r = applyGifts(s, docs, now);
           s = r.state;
           collectedGifts = r.collected.length;
+          if (r.collected.length) reapply.push((cur) => applyGifts(cur, docs, now).state);
           for (const g of r.collected) {
             const entry = byId.get(g.id);
             if (entry?.sha) {
@@ -198,6 +207,7 @@ export async function syncVillage(
           const r = applyTips(s, docs as TipFile[], now);
           s = r.state;
           collectedTips = r.collected.length;
+          if (r.collected.length) reapply.push((cur) => applyTips(cur, docs as TipFile[], now).state);
           for (const t of r.collected) {
             const entry = byId.get(t.id);
             if (entry?.sha) {
@@ -237,7 +247,10 @@ export async function syncVillage(
         break;
       }
     }
-    if (flushed.length) s = markFlushed(s, flushed);
+    if (flushed.length) {
+      s = markFlushed(s, flushed);
+      reapply.push((cur) => markFlushed(cur, flushed));
+    }
   }
 
   // ---- festival reward check (local idempotency via festivalRewards map) ----
@@ -245,6 +258,7 @@ export async function syncVillage(
     const total = Object.values(festival.contributions ?? {}).reduce((a, b) => a + (Number(b) || 0), 0);
     if (festival.weekStart === festivalWeekStart(week) && total >= festival.target) {
       s = applyAction(s, now, { type: "festivalReward", week }).state;
+      reapply.push((cur) => applyAction(cur, now, { type: "festivalReward", week }).state);
     }
   }
 
@@ -255,6 +269,7 @@ export async function syncVillage(
         buildSummary(s, s.settings.tavernName || me, now), `tavern update: ${me}`);
       published = true;
       s = applyAction(s, now, { type: "published" }).state;
+      reapply.push((cur) => applyAction(cur, now, { type: "published" }).state);
     } catch (e) {
       notes.push("Cannot publish your tavern (no write access?) — village stays read-only.");
       deps.log(`village publish failed: ${String(e)}`);
@@ -271,5 +286,5 @@ export async function syncVillage(
     festivalWeek: week,
     publishedAt: published ? now : cache.publishedAt,
   };
-  return { state: s, cache: out, flushed, collectedGifts, collectedTips, published };
+  return { state: s, cache: out, flushed, collectedGifts, collectedTips, published, reapply };
 }

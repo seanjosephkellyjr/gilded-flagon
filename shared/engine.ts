@@ -192,6 +192,17 @@ export const renownGain = (s: GameState) => Math.floor(Math.sqrt(s.chapterLifeti
 
 export const fmtTipAmount = (s: GameState) => Math.max(K.tipGiveBase, Math.round(s.coins * K.tipGiveShare));
 
+/**
+ * Fresh state for a save file that could not be parsed. Carries a journal note
+ * so the player learns what happened instead of silently losing their tavern.
+ * (The service keeps a `.corrupt-*.json` copy of the broken file on disk.)
+ */
+export function rescueCorruptState(now: number): GameState {
+  const s = createState(now);
+  pushJournal(s, now, "🕯️ The old ledger was found in tatters and could not be read. A fresh one was begun — the ruined page was set aside in the cellar.", "system");
+  return s;
+}
+
 // ---------- festival & village (pure parts) ----------
 
 export const festivalWeekIndex = (t: number) => Math.max(0, Math.floor((t - K.week0Ms) / K.weekMs));
