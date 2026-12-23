@@ -4,7 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   createState, applyAction, tick, fmt, rescueCorruptState, festivalWeekIndex,
-  mergeFestival, safeNum, type GameState, type FestivalDoc,
+  mergeFestival, safeNum, applyGifts, applyTips, type GameState, type FestivalDoc,
 } from "../shared/engine.ts";
 import { syncVillage, type VillageDeps, emptyCache } from "../shared/village.ts";
 import { K } from "../data/tavern.ts";
@@ -384,4 +384,20 @@ test("peer summary numerics are coerced, never trusted raw", async () => {
   expect(typeof zed!.wealth).toBe("number");
   expect(zed!.mood).toBeLessThanOrEqual(100);
   expect(zed!.lastSeen).toBe(0);
+});
+
+test("gift and tip id history stays capped at 500 entries", () => {
+  const base = loginAs(createState(T0), "me");
+  const gifts = Array.from({ length: 505 }, (_, i) => ({ id: `ale-${i}`, from: "f", name: "F", ts: T0 }));
+  const g = applyGifts(base, gifts, T0);
+  const gk = Object.keys(g.state.village.giftIds);
+  expect(gk.length).toBe(500);
+  expect(g.state.village.giftIds["ale-504"]).toBe(true);
+  expect(g.state.village.giftIds["ale-0"]).toBeUndefined();
+  const tips = Array.from({ length: 505 }, (_, i) => ({ id: `tip-${i}`, from: "f", name: "F", coins: 1 }));
+  const t = applyTips(base, tips, T0);
+  const tk = Object.keys(t.state.village.tipIds);
+  expect(tk.length).toBe(500);
+  expect(t.state.village.tipIds["tip-504"]).toBe(true);
+  expect(t.state.village.tipIds["tip-0"]).toBeUndefined();
 });

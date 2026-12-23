@@ -103,6 +103,12 @@ export const safeNum = (v: unknown): number => {
   const x = Number(v);
   return Number.isFinite(x) && x >= 0 ? x : 0;
 };
+
+// Keep the seen-id ledgers from growing forever: drop the oldest entries.
+function pruneIds(map: Record<string, boolean>): void {
+  const ks = Object.keys(map);
+  if (ks.length > 500) for (const k of ks.slice(0, ks.length - 500)) delete map[k];
+}
 // Calendar day before t, computed at local noon so DST shifts cannot skip it.
 const dayKeyYesterday = (t: number) => {
   const d = new Date(t);
@@ -262,6 +268,7 @@ export function applyGifts(s: GameState, gifts: GiftFile[], now: number): { stat
     pushJournal(st, now, `🍺 ${g.name} (${g.from}) sent you an ale! 2× income for ${K.aleFrenzySec / 60} min.`, "gift");
     collected.push(g);
   }
+  pruneIds(st.village.giftIds);
   return { state: scanJournal(st, now), collected };
 }
 
@@ -278,6 +285,7 @@ export function applyTips(s: GameState, tips: TipFile[], now: number): { state: 
     pushJournal(st, now, `💰 ${t.name} (${t.from}) left a tip of ${fmt(tipCoins)} coins at your bar.`, "tip");
     collected.push(t);
   }
+  pruneIds(st.village.tipIds);
   return { state: scanJournal(st, now), collected };
 }
 
