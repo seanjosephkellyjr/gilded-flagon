@@ -222,13 +222,17 @@ var SURFACE_CONTROLLERS = ["none", "agent", "user"];
 var CONTROLLERS = new Set(SURFACE_CONTROLLERS);
 // data/tavern.ts
 var K = {
-  costGrowth: 1.15,
+  costGrowth: 1.18,
   offlineCapHours: 8,
   moodDriftPerHour: 1,
   moodFloor: 50,
   moodMultBase: 0.5,
   tapBase: 1,
   tapCpsShare: 0.05,
+  tapCapShare: 0.1,
+  eventBountyCapShare: 0.25,
+  prestigeGateMinGain: 10,
+  prestigeGateShare: 0.5,
   tipRatePerPatron: 0.2,
   tipOfflineShare: 0.5,
   eventMinMin: 20,
@@ -258,7 +262,7 @@ var K = {
   summaryV: 1
 };
 var STAFF = [
-  { id: "barkeep", name: "Barkeep", cps: 1, baseCost: 15, desc: "Pours. Nods knowingly." },
+  { id: "barkeep", name: "Barkeep", cps: 1, baseCost: 20, desc: "Pours. Nods knowingly." },
   { id: "wench", name: "Serving Wench", cps: 5, baseCost: 100, desc: "Two mugs per hand, a joke for each." },
   { id: "cook", name: "Cook", cps: 25, baseCost: 1100, desc: "The stew has a secret. It is butter." },
   { id: "brewer", name: "Brewer", cps: 120, baseCost: 12000, desc: "Ferments legends." },
@@ -270,16 +274,16 @@ var STAFF = [
   { id: "alchemist", name: "Alchemist", cps: 3200000, baseCost: 75000000000, desc: "Transmutes hops into gold. Allegedly." }
 ];
 var UPGRADES = [
-  { id: "hearth", name: "Hearth", baseCost: 500, growth: 3, max: 10, desc: "Warmth: ×2 income per level, +3 Mood.", moodPerLevel: 3 },
-  { id: "tables", name: "Tables", baseCost: 2500, growth: 3, max: 10, desc: "×2 income per level, +1 patron seat.", patronPerLevel: 1 },
-  { id: "kegs", name: "Kegs", baseCost: 12000, growth: 3, max: 10, desc: "×2 income per level. Ale reserves for days." },
-  { id: "sign", name: "Sign", baseCost: 60000, growth: 3, max: 10, desc: "×2 income per level, +1 tap tip.", tipPerLevel: 1 },
-  { id: "kitchen", name: "Kitchen", baseCost: 300000, growth: 3, max: 10, desc: "×2 income per level. Hot plates, happy wallets." },
-  { id: "bardcircle", name: "Bard's Circle", baseCost: 1500000, growth: 3, max: 10, desc: "×2 income per level, +2 Mood.", moodPerLevel: 2 },
-  { id: "guestrooms", name: "Guest Rooms", baseCost: 8000000, growth: 3, max: 8, desc: "×2 income per level, +1h offline cap.", offlineCapPerLevel: 1 },
-  { id: "cellar", name: "Wine Cellar", baseCost: 40000000, growth: 3, max: 10, desc: "×2 income per level. The vintage is you." },
-  { id: "stash", name: "Secret Stash", baseCost: 200000000, growth: 3, max: 10, desc: "×2 income per level, +2% gem find.", gemFindPerLevel: 0.02 },
-  { id: "decor", name: "Decor", baseCost: 50000, growth: 3, max: 10, desc: "×2 income per level, +5 Mood.", moodPerLevel: 5 }
+  { id: "hearth", name: "Hearth", baseCost: 500, growth: 4, max: 10, desc: "+3 Mood per level. A warm room spends freely.", moodPerLevel: 3 },
+  { id: "tables", name: "Tables", baseCost: 2500, growth: 4, max: 10, desc: "+1 patron seat per level — more tips.", patronPerLevel: 1 },
+  { id: "kegs", name: "Kegs", baseCost: 12000, growth: 4, max: 10, desc: "×2 Brewer income per level. Ale reserves for days.", appliesTo: ["brewer"] },
+  { id: "sign", name: "Sign", baseCost: 60000, growth: 4, max: 10, desc: "×2 wave tips per level, +1 flat tip.", tipPerLevel: 1 },
+  { id: "kitchen", name: "Kitchen", baseCost: 300000, growth: 4, max: 10, desc: "×2 Cook and Master Chef income per level.", appliesTo: ["cook", "chef"] },
+  { id: "bardcircle", name: "Bard's Circle", baseCost: 1500000, growth: 4, max: 10, desc: "×2 Bard income per level, +2 Mood.", moodPerLevel: 2, appliesTo: ["bard"] },
+  { id: "guestrooms", name: "Guest Rooms", baseCost: 8000000, growth: 4, max: 8, desc: "+1h offline cap per level.", offlineCapPerLevel: 1 },
+  { id: "cellar", name: "Wine Cellar", baseCost: 40000000, growth: 4, max: 10, desc: "×2 Alchemist income per level. The vintage is you.", appliesTo: ["alchemist"] },
+  { id: "stash", name: "Secret Stash", baseCost: 200000000, growth: 4, max: 10, desc: "+2% gem find per level.", gemFindPerLevel: 0.02 },
+  { id: "decor", name: "Decor", baseCost: 50000, growth: 4, max: 10, desc: "+5 Mood per level.", moodPerLevel: 5 }
 ];
 var ERAS = [
   { id: "crossroads", name: "Crossroads Inn", renown: 0, desc: "A muddy lane, a warm door.", palette: { wall: "#6b4a2f", floor: "#4a3520", trim: "#8a6a3f", sky: "#7a5a38", accent: "#e8c87a" }, bonus: {} },
@@ -295,7 +299,8 @@ var RELICS = [
   { id: "ledger", name: "Offline Ledger", desc: "+4h offline earnings cap per level.", baseCost: 10, growth: 2.5, max: 2 },
   { id: "whisperer", name: "Flagon Whisperer", desc: "Golden Flagon visits 15% sooner per level.", baseCost: 8, growth: 2, max: 5 },
   { id: "prospector", name: "Prospector's Eye", desc: "+5% gem find chance per level.", baseCost: 6, growth: 1.8, max: 10 },
-  { id: "crier", name: "Town Crier", desc: "+2 patrons per level.", baseCost: 4, growth: 1.7, max: 10 }
+  { id: "crier", name: "Town Crier", desc: "+2 patrons per level.", baseCost: 4, growth: 1.7, max: 10 },
+  { id: "legacies", name: "Legacies", desc: "+25% all income, forever, per level.", baseCost: 100, growth: 10, max: Number.POSITIVE_INFINITY }
 ];
 var GEM_ITEMS = [
   { id: "frenzy15", name: "Frenzied Hour (short)", desc: "2× income for 15 minutes.", gem: 5, kind: "boost", boost: "frenzy15" },
@@ -623,7 +628,7 @@ function achievementDone(s, id) {
 }
 
 // shared/engine.ts
-var STATE_SCHEMA = 2;
+var STATE_SCHEMA = 3;
 var clone = (s) => JSON.parse(JSON.stringify(s));
 var clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 var randBetween = (rng, lo, hi) => lo + rng() * (hi - lo);
@@ -694,14 +699,16 @@ function effectiveMood(s, now) {
 function baseCps(s) {
   let cps = 0;
   for (const def of STAFF)
-    cps += (s.staff[def.id] ?? 0) * def.cps;
+    cps += (s.staff[def.id] ?? 0) * def.cps * branchMult(s, def.id);
   return cps;
 }
-function upgradeMult(s) {
-  let levels = 0;
-  for (const def of UPGRADES)
-    levels += s.upgrades[def.id] ?? 0;
-  return Math.pow(2, levels);
+function branchMult(s, staffId) {
+  let m = 1;
+  for (const def of UPGRADES) {
+    if (def.appliesTo?.includes(staffId))
+      m *= Math.pow(2, s.upgrades[def.id] ?? 0);
+  }
+  return m;
 }
 function buffMult(s, now) {
   let m = 1;
@@ -711,7 +718,7 @@ function buffMult(s, now) {
   return m;
 }
 function incomeMult(s, now) {
-  return upgradeMult(s) * (1 + 0.1 * (s.relics.abacus ?? 0)) * buffMult(s, now) * moodMult(effectiveMood(s, now));
+  return (1 + 0.1 * (s.relics.abacus ?? 0)) * (1 + 0.25 * (s.legacies ?? 0)) * buffMult(s, now) * moodMult(effectiveMood(s, now));
 }
 var totalCps = (s, now) => baseCps(s) * incomeMult(s, now);
 function offlineCapHours(s) {
@@ -727,9 +734,23 @@ function patrons(s) {
 function tipRate(s) {
   return patrons(s) * K.tipRatePerPatron;
 }
+function cheapestPurchaseCost(s) {
+  let best = Number.POSITIVE_INFINITY;
+  for (const def of STAFF)
+    best = Math.min(best, staffCost(def, s.staff[def.id] ?? 0, 1));
+  for (const def of UPGRADES) {
+    const lvl = s.upgrades[def.id] ?? 0;
+    if (lvl < def.max)
+      best = Math.min(best, upgradeCost(def, lvl));
+  }
+  return best;
+}
 function tapValue(s, now) {
   const sign = UPGRADES.find((u) => u.id === "sign");
-  return K.tapBase + (s.upgrades.sign ?? 0) * (sign.tipPerLevel ?? 1) + totalCps(s, now) * K.tapCpsShare;
+  const lvl = s.upgrades.sign ?? 0;
+  const raw = (K.tapBase + lvl * (sign.tipPerLevel ?? 1)) * Math.pow(2, lvl) + totalCps(s, now) * K.tapCpsShare;
+  const cap = K.tapCapShare * cheapestPurchaseCost(s);
+  return Math.min(raw, cap);
 }
 var renownGain = (s) => Math.floor(Math.sqrt(s.chapterLifetime / 1e6));
 var fmtTipAmount = (s) => Math.max(K.tipGiveBase, Math.round(s.coins * K.tipGiveShare));
@@ -823,6 +844,7 @@ function createState(now, rng = Math.random) {
     staff: {},
     upgrades: {},
     relics: {},
+    legacies: 0,
     decor: {},
     mood: 50,
     era: "crossroads",
@@ -859,6 +881,7 @@ function migrate(raw, now) {
     "staff",
     "upgrades",
     "relics",
+    "legacies",
     "decor",
     "mood",
     "era",
@@ -884,6 +907,8 @@ function migrate(raw, now) {
   }
   if (typeof r.lastTick !== "number" || !isFinite(r.lastTick))
     out.lastTick = now;
+  if (typeof out.legacies !== "number" || !isFinite(out.legacies) || out.legacies < 0)
+    out.legacies = 0;
   out.schema = STATE_SCHEMA;
   out.settings = { ...base.settings, ...out.settings ?? {} };
   out.counts = { ...base.counts, ...out.counts ?? {} };
@@ -1035,14 +1060,17 @@ function applyAction(state, now, action) {
       const def = relicById(action.id);
       if (!def)
         return fail("No such relic.");
-      const level = s.relics[def.id] ?? 0;
+      const level = def.id === "legacies" ? s.legacies ?? 0 : s.relics[def.id] ?? 0;
       if (level >= def.max)
         return fail("Fully upgraded.");
       const cost = relicCost(def, level);
       if (s.renown - s.renownSpent < cost)
         return fail("Not enough Renown.");
       s.renownSpent += cost;
-      s.relics[def.id] = level + 1;
+      if (def.id === "legacies")
+        s.legacies = level + 1;
+      else
+        s.relics[def.id] = level + 1;
       pushJournal(s, now, `⚒️ Renown shop: ${def.name} level ${level + 1}.`, "relic");
       return ok();
     }
@@ -1094,8 +1122,10 @@ function applyAction(state, now, action) {
     }
     case "prestige": {
       const gain = renownGain(s);
-      if (gain < 1)
-        return fail("Not enough wealth for a new chapter.");
+      const gate = Math.max(K.prestigeGateMinGain, Math.floor(s.renown * K.prestigeGateShare));
+      if (gain < gate) {
+        return fail(`A new chapter must bring at least ${gate} Renown — this one brings ${gain}. Grow the tavern first.`);
+      }
       const era = eraById(action.era);
       if (!era || s.renown + gain < era.renown)
         return fail("That era is not unlocked.");
@@ -1156,7 +1186,7 @@ function applyAction(state, now, action) {
       const cps = totalCps(s, now);
       switch (`${ev.id}:${choice}`) {
         case "envoy:toast": {
-          const bounty = Math.max(50, Math.round(cps * 600));
+          const bounty = Math.min(Math.max(50, Math.round(cps * 600)), Math.max(1, Math.round(K.eventBountyCapShare * cheapestPurchaseCost(s))));
           s.coins += bounty;
           s.lifetime += bounty;
           s.chapterLifetime += bounty;
