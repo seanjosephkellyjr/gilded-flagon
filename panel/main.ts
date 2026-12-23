@@ -179,7 +179,7 @@ function showWelcome(w: { secs: number; coins: number }): void {
   });
   mountButton(card, {
     label: "Count the coin",
-    variant: "primary",
+    variant: "default",
     onClick: () => {
       modalBox.style.display = "none";
       void call("/action", { action: { type: "welcomeAck" } });
@@ -219,8 +219,8 @@ document.addEventListener("visibilitychange", () => {
 function renderStats(): void {
   statsBox.innerHTML = "";
   const s = app.state;
-  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0];
-  stat(fmt(s.coins), `${fmt(totalCps(s))}/s · ${era.name}`);
+  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
+  stat(fmt(s.coins), `${fmt(totalCps(s, app.now))}/s · ${era.name}`);
   stat(`${Math.round(effMood(s))}%`, `${patrons(s)} patrons`);
   stat(`${s.gems}`, "gems");
   stat(`${s.renown}`, `renown · ch. ${s.chapters + 1}`);
@@ -237,7 +237,7 @@ function renderEvent(): void {
   const s = app.state;
   const live = s.buffs.filter((b) => b.until > app.now);
   if (live.length > 0) {
-    const b = live[0];
+    const b = live[0]!;
     const mins = Math.max(0, Math.ceil((b.until - app.now) / 60000));
     const row = el("div", "gf-row", eventBox);
     const main = el("div", "gf-row-main", row);
@@ -259,8 +259,8 @@ function renderEvent(): void {
         title: ev.name,
         body: ev.text,
         action: {
-          label: ev.choices[0].label,
-          onClick: () => void doAction({ type: "resolveEvent", choice: ev.choices![0].id }),
+          label: ev.choices![0]!.label,
+          onClick: () => void doAction({ type: "resolveEvent", choice: ev.choices![0]!.id }),
         },
       });
       const side = ev.choices.slice(1);
@@ -313,8 +313,10 @@ function row(parent: HTMLElement, title: string, desc: string): { main: HTMLElem
 }
 
 const bulkCost = (id: string, owned: number, count: number): number => {
+  const def = STAFF.find((d) => d.id === id);
+  if (!def) return Infinity;
   let sum = 0;
-  for (let i = 0; i < count; i++) sum += staffCost(id, owned + i);
+  for (let i = 0; i < count; i++) sum += staffCost(def, owned + i);
   return sum;
 };
 
@@ -322,11 +324,12 @@ function renderTavern(): void {
   const s = app.state;
   const stack = el("div", "gf-stack", contentBox);
 
-  const tap = row(stack, "Wave to the patrons", `+${fmt(tapValue(s))} per wave from tips`);
-  mountButton(tap.side, { label: "Tap the bar!", variant: "primary", onClick: () => void tapBar() });
+  const tap = row(stack, "Wave to the patrons", `+${fmt(tapValue(s, app.now))} per wave from tips`);
+  mountButton(tap.side, { label: "Tap the bar!", variant: "default", onClick: () => void tapBar() });
 
   // Daily return reward
-  const dayKey = new Date().toISOString().slice(0, 10);
+  const dnow = new Date();
+  const dayKey = `${dnow.getFullYear()}-${String(dnow.getMonth() + 1).padStart(2, "0")}-${String(dnow.getDate()).padStart(2, "0")}`;
   const claimedToday = s.daily.lastClaimDay === dayKey;
   const nextDay = s.daily.lastClaimDay ? dayDiff(s.daily.lastClaimDay, dayKey) : 99;
   const streak = claimedToday ? s.daily.streak : (nextDay === 1 ? s.daily.streak + 1 : 1);
@@ -338,14 +341,14 @@ function renderTavern(): void {
       : `Day ${streak} of the week: +${K.dailyGemBase + (streak - 1) * K.dailyGemStreakStep} gems.`;
   const daily = row(stack, "The day bell", dailyDesc);
   if (!claimedToday) {
-    mountButton(daily.side, { label: isChest ? "Open chest" : "Ring it", variant: "primary", onClick: () => void doAction({ type: "claimDaily" }) });
+    mountButton(daily.side, { label: isChest ? "Open chest" : "Ring it", variant: "default", onClick: () => void doAction({ type: "claimDaily" }) });
   } else {
     mountBadge(daily.side, { label: "rung", tone: "success" });
   }
 
   // Prestige
   const gain = renownGain(s);
-  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0];
+  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
   const prestige = row(stack, "Begin a New Chapter",
     `Trade this chapter's coin for +${gain} renown (${fmt(s.chapterLifetime)} lifetime ÷ 1M, √). Renown buys permanent relics and new eras.`);
   if (gain <= 0) {
@@ -357,7 +360,7 @@ function renderTavern(): void {
     });
   } else {
     mountButton(prestige.side, {
-      label: "Confirm!", variant: "primary",
+      label: "Confirm!", variant: "default",
       onClick: () => { app.armsPrestige = false; void doAction({ type: "prestige", era: era.id }); },
     });
   }
@@ -415,17 +418,17 @@ function renderStaff(): void {
   const stack = el("div", "gf-stack", contentBox);
   STAFF.forEach((f, i) => {
     const owned = s.staff[f.id] ?? 0;
-    const prev = i === 0 ? 1 : (s.staff[STAFF[i - 1].id] ?? 0);
+    const prev = i === 0 ? 1 : (s.staff[STAFF[i - 1]!.id] ?? 0);
     if (owned === 0 && prev === 0) {
       const r = row(stack, "???", "Hire someone above to fill the tavern.");
       mountBadge(r.side, { label: "locked", tone: "neutral" });
       return;
     }
     const r = row(stack, `${f.name} · ${owned}`, `${f.desc} · ${fmt(f.cps)}/s each`);
-    const cost1 = staffCost(f.id, owned);
+    const cost1 = staffCost(f, owned);
     const cost10 = bulkCost(f.id, owned, 10);
     mountButton(r.side, {
-      label: `Hire ${fmt(cost1)}`, variant: "primary",
+      label: `Hire ${fmt(cost1)}`, variant: "default",
       disabled: s.coins < cost1,
       onClick: () => void doAction({ type: "hire", id: f.id, count: 1 }),
     });
@@ -442,11 +445,11 @@ function renderUpgrades(): void {
   const stack = el("div", "gf-stack", contentBox);
   for (const u of UPGRADES) {
     const lvl = s.upgrades[u.id] ?? 0;
-    const cost = upgradeCost(u.id, lvl);
+    const cost = upgradeCost(u, lvl);
     const r = row(stack, `${u.name} · lv ${lvl}/${u.max}`, upgradeBlurb(u.id, u.desc));
     if (lvl >= u.max) mountBadge(r.side, { label: "mastered", tone: "info" });
     else mountButton(r.side, {
-      label: fmt(cost), variant: s.coins >= cost ? "primary" : "outline",
+      label: fmt(cost), variant: s.coins >= cost ? "default" : "outline",
       disabled: s.coins < cost,
       onClick: () => void doAction({ type: "buyUpgrade", id: u.id }),
     });
@@ -514,7 +517,7 @@ function renderVillage(): void {
       label: "Coin", value: String(amount), placeholder: "amount",
       onChange: (val) => { amount = Number(val) || 0; },
     });
-    mountButton(r.side, { label: "Give", variant: "primary", onClick: () => void doAction({ type: "contributeFestival", coins: amount }) });
+    mountButton(r.side, { label: "Give", variant: "default", onClick: () => void doAction({ type: "contributeFestival", coins: amount }) });
   }
 
   mountSeparatorHere(stack, "Leaderboard");
@@ -537,7 +540,7 @@ function renderVillage(): void {
   mountTextField(stack, { label: "Tavern name", value: name, onChange: (val) => { name = val; } });
   mountTextField(stack, { label: "Village repo (GitHub owner/name)", value: repo, mono: true, onChange: (val) => { repo = val; } });
   mountButton(stack, {
-    label: "Save settings", variant: "primary",
+    label: "Save settings", variant: "default",
     onClick: () => void call("/settings", { tavernName: name, repo }).then(() => { toast("Settings saved."); void refresh(); }),
   });
 }
@@ -545,7 +548,7 @@ function renderVillage(): void {
 function visitCard(t: VillageView["taverns"][number]): void {
   contentBox.innerHTML = "";
   const stack = el("div", "gf-stack", contentBox);
-  const era = ERAS.find((e) => e.id === t.era) ?? ERAS[0];
+  const era = ERAS.find((e) => e.id === t.era) ?? ERAS[0]!;
   mountText(stack, { text: `### Visiting ${t.name}\nAn era of ${era.name.toLowerCase()}. Mood ${Math.round(t.mood)}%, wealth ${fmt(t.wealth)}.` });
   const staffNames = Object.entries(t.staff).map(([id, n]) => {
     const def = STAFF.find((x) => x.id === id);
@@ -555,7 +558,7 @@ function visitCard(t: VillageView["taverns"][number]): void {
   const decor = Object.keys(t.decor ?? {}).filter((k) => t.decor[k]);
   if (decor.length > 0) mountText(stack, { text: `You admire the ${decor.join(", ")}.` });
   mountText(stack, { text: "_You leave with a dry throat and a warm heart._" });
-  mountButton(stack, { label: "Back to the village", variant: "primary", onClick: () => { void doAction({ type: "visit", login: t.login }); app.tab = "village"; renderTabs(); renderTab(); } });
+  mountButton(stack, { label: "Back to the village", variant: "default", onClick: () => { void doAction({ type: "visit", login: t.login }); app.tab = "village"; renderTabs(); renderTab(); } });
 }
 
 function renderChronicles(): void {
@@ -591,7 +594,7 @@ function pushFloat(text: string, x: number, y: number): void {
   if (floats.length > 24) floats.shift();
 }
 
-interface SheetAsset { file: string; x: number; y: number; w: number; h: number; frames: number; frameW: number; frameH: number; fps: number; anchor: [number, number] }
+interface SheetAsset { name: string; file: string; x: number; y: number; w: number; h: number; frames: number; frameW: number; frameH: number; fps: number; anchor: [number, number] }
 let assets: Record<string, SheetAsset> = {};
 const images: Record<string, HTMLImageElement> = {};
 let flagonPos = -40;
@@ -689,7 +692,7 @@ function drawScene(): void {
   ctx.imageSmoothingEnabled = false;
 
   const s = app.state;
-  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0];
+  const era = ERAS.find((e) => e.id === s.era) ?? ERAS[0]!;
   const t = performance.now();
 
   const bgDef = assets[ERA_BG[era.id] ?? ""];
@@ -774,7 +777,7 @@ function drawScene(): void {
   ctx.font = `bold ${Math.round(12 * Math.min(2, scale / 2 + 1))}px monospace`;
   const now = performance.now();
   for (let i = floats.length - 1; i >= 0; i--) {
-    const f = floats[i];
+    const f = floats[i]!;
     const age = (now - f.born) / 1200;
     if (age >= 1) { floats.splice(i, 1); continue; }
     ctx.globalAlpha = 1 - age;
