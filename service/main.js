@@ -627,10 +627,24 @@ var STATE_SCHEMA = 2;
 var clone = (s) => JSON.parse(JSON.stringify(s));
 var clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 var randBetween = (rng, lo, hi) => lo + rng() * (hi - lo);
+var LOGIN_RE = /^[A-Za-z0-9-]{1,39}$/;
+var isLogin = (v) => typeof v === "string" && LOGIN_RE.test(v);
+var queueSeq = 0;
+var queueKey = (login, now) => `${login}-${now}-${(queueSeq++).toString(36)}`;
 var dayKey = (t) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
+var safeNum = (v) => {
+  const x = Number(v);
+  return Number.isFinite(x) && x >= 0 ? x : 0;
+};
+function pruneIds(map) {
+  const ks = Object.keys(map);
+  if (ks.length > 500)
+    for (const k of ks.slice(0, ks.length - 500))
+      delete map[k];
+}
 var dayKeyYesterday = (t) => {
   const d = new Date(t);
   d.setHours(12, 0, 0, 0);
@@ -638,6 +652,8 @@ var dayKeyYesterday = (t) => {
   return dayKey(d.getTime());
 };
 function fmt(n) {
+  if (Number.isNaN(n))
+    return "0";
   if (!isFinite(n))
     return "∞";
   const neg = n < 0 ? "-" : "";
@@ -729,7 +745,14 @@ function festivalTarget(week) {
 function mergeFestival(doc, login, coins) {
   return {
     ...doc,
-    contributions: { ...doc.contributions, [login]: Math.round(((doc.contributions[login] ?? 0) + coins) * 100) / 100 }
+    target: safeNum(doc.target),
+    ...(() => {
+      const clean = {};
+      for (const [k, v] of Object.entries(doc.contributions ?? {}))
+        clean[k] = safeNum(v);
+      clean[login] = Math.round(((clean[login] ?? 0) + safeNum(coins)) * 100) / 100;
+      return { contributions: clean };
+    })()
   };
 }
 function buildSummary(s, name, now) {
@@ -760,6 +783,7 @@ function applyGifts(s, gifts, now) {
     pushJournal(st, now, `\uD83C\uDF7A ${g.name} (${g.from}) sent you an ale! 2× income for ${K.aleFrenzySec / 60} min.`, "gift");
     collected.push(g);
   }
+  pruneIds(st.village.giftIds);
   return { state: scanJournal(st, now), collected };
 }
 function applyTips(s, tips, now) {
@@ -769,12 +793,14 @@ function applyTips(s, tips, now) {
     if (st.village.tipIds[t.id])
       continue;
     st.village.tipIds[t.id] = true;
-    st.coins += t.coins;
-    st.lifetime += t.coins;
-    st.chapterLifetime += t.coins;
-    pushJournal(st, now, `\uD83D\uDCB0 ${t.name} (${t.from}) left a tip of ${fmt(t.coins)} coins at your bar.`, "tip");
+    const tipCoins = safeNum(t.coins);
+    st.coins += tipCoins;
+    st.lifetime += tipCoins;
+    st.chapterLifetime += tipCoins;
+    pushJournal(st, now, `\uD83D\uDCB0 ${t.name} (${t.from}) left a tip of ${fmt(tipCoins)} coins at your bar.`, "tip");
     collected.push(t);
   }
+  pruneIds(st.village.tipIds);
   return { state: scanJournal(st, now), collected };
 }
 function markFlushed(s, ids) {
@@ -891,8 +917,8 @@ function tick(state, now, opts) {
     if (!s.pendingEvent && now >= s.event.nextAt) {
       eventFired = fireEvent(s, now, rng);
     }
-    if (now < s.event.nextAt)
-      s.event.nextAt = Math.max(s.event.nextAt, now + 60000);
+    if (s.event.nextAt <= now)
+      s.event.nextAt = now + 60000;
     if (s.flagon.active && now > s.flagon.expiresAt) {
       s.flagon.active = false;
       s.flagon.nextAt = now + flagonGap(rng, s);
@@ -921,7 +947,7 @@ function pickEvent(rng) {
     if (roll <= 0)
       return id;
   }
-  return entries[0][0];
+  return entries[0]?.[0] ?? "";
 }
 function fireEvent(s, now, rng) {
   const id = pickEvent(rng);
@@ -1098,7 +1124,7 @@ function applyAction(state, now, action) {
     }
     case "claimDaily": {
       const today = dayKey(now);
-      if (s.daily.lastClaimDay === today)
+      if (s.daily.lastClaimDay && s.daily.lastClaimDay >= today)
         return fail("The steward has already paid you today.");
       const yesterday = dayKeyYesterday(now);
       s.daily.streak = s.daily.lastClaimDay === yesterday ? s.daily.streak + 1 : 1;
@@ -1198,7 +1224,7 @@ function applyAction(state, now, action) {
       if (!spend(coins))
         return fail("Not enough coins.");
       s.counts.festivals += 1;
-      s.village.queue.push({ id: `festival-${now}`, kind: "festival", coins, ts: now });
+      s.village.queue.push({ id: queueKey("festival", now), kind: "festival", coins, ts: now });
       pushJournal(s, now, `\uD83C\uDF87 You gave ${fmt(coins)} coins to the Village Festival.`, "festival");
       return ok({ coins });
     }
@@ -1214,29 +1240,29 @@ function applyAction(state, now, action) {
       return ok({ rewarded: true });
     }
     case "sendTip": {
-      if (!action.login)
+      if (!isLogin(action.login))
         return fail("No tavern to tip.");
       const amount = fmtTipAmount(s);
       if (!spend(amount))
         return fail("Not enough coins to tip.");
       s.counts.tipsSent += 1;
       s.buffs.push({ id: "tip-sent-" + now, kind: "mood", value: K.tipGiverMood, until: now + 3600000, label: "Good-deed glow +2%" });
-      const id = `${s.village.login}-${now}`;
+      const id = queueKey(s.village.login, now);
       s.village.queue.push({ id, kind: "tip", login: action.login, coins: amount, ts: now });
       pushJournal(s, now, `\uD83D\uDC8C You left ${fmt(amount)} coins at ${action.login}'s bar. Warmth follows you home.`, "village");
       return ok({ amount, id });
     }
     case "sendAle": {
-      if (!action.login)
+      if (!isLogin(action.login))
         return fail("No tavern to send to.");
       s.counts.alesSent += 1;
-      const id = `${s.village.login}-${now}`;
+      const id = queueKey(s.village.login, now);
       s.village.queue.push({ id, kind: "ale", login: action.login, coins: 0, ts: now });
       pushJournal(s, now, `\uD83C\uDF7A You sent an ale to ${action.login}. May it land warm.`, "village");
       return ok({ id });
     }
     case "visit": {
-      if (!action.login)
+      if (!isLogin(action.login))
         return fail("No tavern to visit.");
       s.counts.visits += 1;
       s.village.seen[action.login] = true;
@@ -1247,7 +1273,10 @@ function applyAction(state, now, action) {
       return ok();
     }
     case "setLogin": {
-      s.village.login = String(action.login ?? "").slice(0, 60);
+      const login = String(action.login ?? "").trim();
+      if (login && !isLogin(login))
+        return fail("Letters, numbers and dashes only, up to 39.");
+      s.village.login = login;
       return ok();
     }
     case "setSettings": {
@@ -1353,7 +1382,7 @@ async function mergeFestivalAndPut(deps, repo, now, me, coins) {
   const week = festivalWeekIndex(now);
   let doc = await fetchFile(deps, repo, "village/world/festival.json");
   if (!doc || doc.weekStart !== festivalWeekStart(week)) {
-    doc = { weekStart: festivalWeekStart(week), target: festivalTarget(week), contributions: {} };
+    doc = { v: 1, weekStart: festivalWeekStart(week), target: festivalTarget(week), contributions: {} };
   }
   const merged = mergeFestival(doc, me, coins);
   await putFile(deps, repo, "village/world/festival.json", merged, `festival +${coins} from ${me}`);
@@ -1380,7 +1409,14 @@ async function syncVillage(state, cache, deps, now) {
         const raw = await readRaw(deps, entry);
         if (raw && typeof raw === "object") {
           const login = entry.name.replace(/\.json$/, "");
-          taverns.push({ ...raw, login });
+          taverns.push({
+            ...raw,
+            login,
+            wealth: safeNum(raw.wealth),
+            mood: Math.min(100, safeNum(raw.mood)),
+            staff: Object.fromEntries(Object.entries(raw.staff ?? {}).map(([k, v]) => [k, safeNum(v)])),
+            lastSeen: safeNum(raw.lastSeen)
+          });
         }
       } catch (e) {
         deps.log(`village: skip ${entry.name}: ${String(e)}`);
@@ -1533,7 +1569,7 @@ function buildStatusRows(state, cache, now, opts = {}) {
     id: "mood",
     label: "Mood",
     dot: mood >= 70 ? "success" : mood >= 40 ? "warning" : "error",
-    value: `${mood}% · ${patrons(state, now)} patrons`,
+    value: `${mood}% · ${patrons(state)} patrons`,
     content: { kind: "bar", value: mood }
   });
   const buffs = state.buffs.filter((b) => b.until > now).slice(0, 3);
@@ -1571,7 +1607,7 @@ function buildStatusRows(state, cache, now, opts = {}) {
       kind: "note",
       id: "welcome",
       tone: "info",
-      text: `Welcome back, keeper! Your staff earned ${fmt(w.coins)} coins over ${hrs > 0 ? `${hrs}h ` : ""}${mins}m.`
+      text: w.note ? `\uD83D\uDD6F️ ${w.note}` : `Welcome back, keeper! Your staff earned ${fmt(w.coins)} coins over ${hrs > 0 ? `${hrs}h ` : ""}${mins}m.`
     });
   }
   if (cache?.festival) {
@@ -1610,6 +1646,8 @@ var welcome = loadWelcome();
 var lastSyncAt = 0;
 var lastTouchAt = Date.now();
 var syncing = null;
+var lastSaveAt = 0;
+var villageLastSyncAt = 0;
 function atomicWrite(file, data) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = `${file}.tmp-${process.pid}-${Date.now()}`;
@@ -1626,15 +1664,17 @@ function loadState() {
   } catch {
     const now = Date.now();
     try {
-      fs.copyFileSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
+      fs.renameSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
     } catch {}
     const fresh = rescueCorruptState(now);
     saveState(fresh);
+    saveWelcome({ at: now, secs: 0, coins: 0, note: "An unreadable ledger was found and set aside in the cellar. A fresh one was begun." });
     return fresh;
   }
 }
 function saveState(s) {
   state = s;
+  lastSaveAt = Date.now();
   try {
     atomicWrite(STATE_FILE, JSON.stringify(s));
   } catch (e) {
@@ -1712,6 +1752,7 @@ function runSync() {
   if (syncing)
     return syncing;
   lastSyncAt = Date.now();
+  villageLastSyncAt = lastSyncAt;
   syncing = syncVillage(state, cache, deps, Date.now()).then((r) => {
     cache = r.cache;
     let live = state;
@@ -1741,11 +1782,11 @@ function maybeSync() {
 }
 function advanceClock() {
   const now = Date.now();
-  const was = tick(state, now, { online: false });
+  const was = tick(state, now, { online: true });
   if (was.coinsEarned > 0 && was.offlineSecs > 60) {
     saveWelcome({ at: now, secs: was.offlineSecs, coins: was.coinsEarned });
   }
-  if (was.state !== state)
+  if (was.state !== state && (was.offlineSecs > 60 || now - lastSaveAt >= 30000))
     saveState(was.state);
 }
 var host = createServiceHost({ env: process.env });
@@ -1786,7 +1827,7 @@ function route(pathname, body) {
     return { ok: true };
   if (pathname === "/status") {
     advanceClock();
-    const w = welcome && now - welcome.at < 600000 ? { at: welcome.at, secs: welcome.secs, coins: welcome.coins } : null;
+    const w = welcome && now - welcome.at < 600000 ? { at: welcome.at, secs: welcome.secs, coins: welcome.coins, note: welcome.note } : null;
     return buildStatusRows(state, cache, now, { welcome: w });
   }
   if (pathname === "/state") {
@@ -1828,7 +1869,8 @@ function route(pathname, body) {
     return { state, result: r.result };
   }
   if (pathname === "/village") {
-    runSync();
+    if (now - villageLastSyncAt >= 30000)
+      runSync();
     return villageView(state);
   }
   if (pathname === "/settings") {
@@ -1846,13 +1888,31 @@ function route(pathname, body) {
 }
 var token = process.env.OPENCHAMBER_SERVICE_TOKEN;
 http.createServer((req, res) => {
-  if (req.headers.authorization !== `Bearer ${token}`) {
+  req.on("error", () => {
+    try {
+      res.destroy();
+    } catch {}
+  });
+  if (!token || req.headers.authorization !== `Bearer ${token}`) {
     res.writeHead(401).end();
     return;
   }
   const pathname = new URL(req.url ?? "/", "http://x").pathname;
+  const declared = Number(req.headers["content-length"] ?? 0);
+  if (declared > 1048576) {
+    res.writeHead(413).end();
+    req.destroy();
+    return;
+  }
   let raw = "";
+  let bytes = 0;
   req.on("data", (chunk) => {
+    bytes += chunk.length;
+    if (bytes > 1048576) {
+      res.writeHead(413).end();
+      req.destroy();
+      return;
+    }
     raw += chunk;
   });
   req.on("end", () => {
