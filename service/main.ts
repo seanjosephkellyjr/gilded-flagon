@@ -30,7 +30,7 @@ const CACHE_FILE = path.join(DATA_DIR, "village-cache.json");
 const WELCOME_FILE = path.join(DATA_DIR, "welcome.json");
 const DRY_RUN = process.env.OPENCHAMBER_TAVERN_VILLAGE_DRY_RUN === "1";
 
-interface WelcomeRecord { at: number; secs: number; coins: number }
+interface WelcomeRecord { at: number; secs: number; coins: number; note?: string }
 
 let state: GameState = loadState();
 let cache: VillageCache = emptyCache(state.settings.repo);
@@ -38,6 +38,8 @@ let welcome: WelcomeRecord | null = loadWelcome();
 let lastSyncAt = 0;
 let lastTouchAt = Date.now();
 let syncing: Promise<SyncResult> | null = null;
+let lastSaveAt = 0;
+let villageLastSyncAt = 0;
 
 function atomicWrite(file: string, data: string): void {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -54,18 +56,21 @@ function loadState(): GameState {
     return migrated;
   } catch {
     const now = Date.now();
-    // Keep the ruined page: copy it aside before starting a fresh ledger.
+    // Keep the ruined page: set it aside before starting a fresh ledger,
+    // and tell the keeper on their next visit.
     try {
-      fs.copyFileSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
+      fs.renameSync(STATE_FILE, `${STATE_FILE.replace(/\.json$/, "")}.corrupt-${now}.json`);
     } catch { /* best effort */ }
     const fresh = rescueCorruptState(now);
     saveState(fresh);
+    saveWelcome({ at: now, secs: 0, coins: 0, note: "An unreadable ledger was found and set aside in the cellar. A fresh one was begun." });
     return fresh;
   }
 }
 
 function saveState(s: GameState): void {
   state = s;
+  lastSaveAt = Date.now();
   try { atomicWrite(STATE_FILE, JSON.stringify(s)); } catch (e) { console.error("state save failed", e); }
 }
 
@@ -133,6 +138,7 @@ function syncNeeded(now: number): boolean {
 function runSync(): Promise<SyncResult> {
   if (syncing) return syncing;
   lastSyncAt = Date.now();
+  villageLastSyncAt = lastSyncAt;
   syncing = syncVillage(state, cache, deps, Date.now())
     .then((r) => {
       cache = r.cache;
@@ -168,7 +174,9 @@ function advanceClock(): void {
   if (was.coinsEarned > 0 && was.offlineSecs > 60) {
     saveWelcome({ at: now, secs: was.offlineSecs, coins: was.coinsEarned });
   }
-  if (was.state !== state) saveState(was.state);
+  // Income is recomputed from timestamps, so a skipped poll save loses nothing.
+  // Idle polls write at most every 30s; the welcome transition always writes.
+  if (was.state !== state && (was.offlineSecs > 60 || now - lastSaveAt >= 30_000)) saveState(was.state);
 }
 
 // --- HTTP surface (bearer-auth, 127.0.0.1) ---
@@ -212,7 +220,7 @@ function route(pathname: string, body: unknown): unknown {
   if (pathname === "/status") {
     advanceClock();
     const w: WelcomeBack | null = welcome && now - welcome.at < 600_000
-      ? { at: welcome.at, secs: welcome.secs, coins: welcome.coins }
+      ? { at: welcome.at, secs: welcome.secs, coins: welcome.coins, note: welcome.note }
       : null;
     return buildStatusRows(state, cache, now, { welcome: w });
   }
@@ -253,7 +261,9 @@ function route(pathname: string, body: unknown): unknown {
   }
 
   if (pathname === "/village") {
-    void runSync();
+    // Click-spam must not burn the unauthenticated GitHub pull limit: one
+    // sync per 30s, and the cache answers in between.
+    if (now - villageLastSyncAt >= 30_000) void runSync();
     return villageView(state);
   }
 
@@ -272,10 +282,19 @@ function route(pathname: string, body: unknown): unknown {
 const token = process.env.OPENCHAMBER_SERVICE_TOKEN;
 
 http.createServer((req, res) => {
-  if (req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401).end(); return; }
+  // A client aborting mid-request (routine panel reload) must not kill the tavern.
+  req.on("error", () => { try { res.destroy(); } catch { /* already gone */ } });
+  if (!token || req.headers.authorization !== `Bearer ${token}`) { res.writeHead(401).end(); return; }
   const pathname = new URL(req.url ?? "/", "http://x").pathname;
+  const declared = Number(req.headers["content-length"] ?? 0);
+  if (declared > 1_048_576) { res.writeHead(413).end(); req.destroy(); return; }
   let raw = "";
-  req.on("data", (chunk) => { raw += chunk; });
+  let bytes = 0;
+  req.on("data", (chunk) => {
+    bytes += chunk.length;
+    if (bytes > 1_048_576) { res.writeHead(413).end(); req.destroy(); return; }
+    raw += chunk;
+  });
   req.on("end", () => {
     let body: unknown = {};
     try { body = raw ? JSON.parse(raw) : {}; } catch { /* empty body */ }

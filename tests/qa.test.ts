@@ -1,6 +1,8 @@
 // QA suite (runtime QA after Sean's 5h session): local-day daily claims, clock
 // rollback, corrupt-save rescue, big-number formatting, and the lost-write fix
 // (actions made while a village sync is in flight must survive it).
+import { spawn } from "node:child_process";
+import httpReq from "node:http";
 import { describe, expect, test } from "bun:test";
 import {
   createState, applyAction, tick, fmt, rescueCorruptState, festivalWeekIndex,
@@ -401,3 +403,61 @@ test("gift and tip id history stays capped at 500 entries", () => {
   expect(t.state.village.tipIds["tip-504"]).toBe(true);
   expect(t.state.village.tipIds["tip-0"]).toBeUndefined();
 });
+
+
+const httpGet = (port: number, auth: string): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const req = httpReq.request(
+      { host: "127.0.0.1", port, path: "/health", headers: { authorization: auth } },
+      (res) => { res.resume(); res.on("end", () => resolve(res.statusCode ?? 0)); },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test("the tavern service survives aborted requests and refuses missing tokens", async () => {
+  const homeEnv = {
+    ...process.env,
+    HOME: "/tmp/opencode/gf-qa-home",
+    OPENCHAMBER_TAVERN_VILLAGE_DRY_RUN: "1",
+    PATH: `${process.env.HOME}/.bun/bin:${process.env.PATH ?? ""}`,
+  };
+  // 1) With a token: abort a POST mid-body, the service must survive.
+  const p1 = spawn("bun", ["service/main.js"], {
+    cwd: process.cwd(),
+    env: { ...homeEnv, OPENCHAMBER_SERVICE_TOKEN: "qa101", OPENCHAMBER_SERVICE_PORT: "8765" },
+    stdio: "ignore",
+  });
+  try {
+    let up = 0;
+    for (let i = 0; i < 80 && !up; i++) { up = await httpGet(8765, "Bearer qa101").catch(() => 0); await sleep(250); }
+    expect(up).toBe(200);
+    await new Promise<void>((resolve) => {
+      const req = httpReq.request(
+        {
+          host: "127.0.0.1", port: 8765, path: "/action", method: "POST",
+          headers: { authorization: "Bearer qa101", "content-type": "application/json" },
+        },
+        (res) => { res.resume(); res.on("end", () => resolve()); },
+      );
+      req.on("error", () => resolve()); // our own aborted socket: expected
+      req.write('{"action":{"type":"tap","x":1'); // half a body, then abort
+      req.destroy();
+    });
+    expect(await httpGet(8765, "Bearer qa101")).toBe(200);
+  } finally { p1.kill(); }
+
+  // 2) Without the token env, the literal "Bearer undefined" must not pass.
+  const p2 = spawn("bun", ["service/main.js"], {
+    cwd: process.cwd(),
+    env: { ...homeEnv, OPENCHAMBER_SERVICE_PORT: "8766", OPENCHAMBER_SERVICE_TOKEN: "" },
+    stdio: "ignore",
+  });
+  try {
+    let code = 0;
+    for (let i = 0; i < 80 && !code; i++) { code = await httpGet(8766, "Bearer undefined").catch(() => 0); await sleep(250); }
+    expect(code).toBe(401);
+  } finally { p2.kill(); }
+}, 60000);

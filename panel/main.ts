@@ -157,26 +157,29 @@ async function doAction(action: Record<string, unknown>): Promise<{ ok: boolean;
 }
 
 async function refresh(first = false): Promise<void> {
-  const r = await call<{ state: GameState; now: number; welcome: { at: number; secs: number; coins: number } | null; village: VillageView }>("/state");
+  const r = await call<{ state: GameState; now: number; welcome: { at: number; secs: number; coins: number; note?: string } | null; village: VillageView }>("/state");
   app.state = r.state;
   app.now = r.now;
   app.village = r.village;
   renderStats();
   renderEvent();
   renderTab();
-  if (first && r.welcome && r.welcome.coins > 0) showWelcome(r.welcome);
+  if (first && r.welcome && (r.welcome.coins > 0 || r.welcome.note)) showWelcome(r.welcome);
 }
 
-function showWelcome(w: { secs: number; coins: number }): void {
+function showWelcome(w: { secs: number; coins: number; note?: string }): void {
   modalBox.style.display = "flex";
   modalBox.innerHTML = "";
   const card = el("div", "gf-modal-card", modalBox);
   mountText(card, { text: "## Welcome back, keeper!" });
   const h = Math.floor(w.secs / 3600);
   const m = Math.floor((w.secs % 3600) / 60);
-  mountText(card, {
-    text: `Your staff earned **${fmt(w.coins)} coins** over ${h > 0 ? `${h}h ` : ""}${m}m while you were away.`,
-  });
+  if (w.coins > 0) {
+    mountText(card, {
+      text: `Your staff earned **${fmt(w.coins)} coins** over ${h > 0 ? `${h}h ` : ""}${m}m while you were away.`,
+    });
+  }
+  if (w.note) mountText(card, { text: `🕯️ ${w.note}` });
   mountButton(card, {
     label: "Count the coin",
     variant: "default",

@@ -7,7 +7,7 @@ import {
 } from "./engine.ts";
 import type { VillageCache } from "./village.ts";
 
-export interface WelcomeBack { at: number; secs: number; coins: number }
+export interface WelcomeBack { at: number; secs: number; coins: number; note?: string }
 
 export interface StatusButton {
   kind: "button"; id: string; label: string; variant?: "primary" | "outline" | "danger";
@@ -76,7 +76,9 @@ export function buildStatusRows(
     const mins = Math.floor((w.secs % 3600) / 60);
     rows.push({
       kind: "note", id: "welcome", tone: "info",
-      text: `Welcome back, keeper! Your staff earned ${fmt(w.coins)} coins over ${hrs > 0 ? `${hrs}h ` : ""}${mins}m.`,
+      text: w.note
+        ? `🕯️ ${w.note}`
+        : `Welcome back, keeper! Your staff earned ${fmt(w.coins)} coins over ${hrs > 0 ? `${hrs}h ` : ""}${mins}m.`,
     });
   }
 
