@@ -230,7 +230,7 @@ export function mergeFestival(doc: FestivalDoc, login: string, coins: number): F
 
 export function buildSummary(s: GameState, name: string, now: number) {
   const staff: Record<string, number> = {};
-  for (const def of STAFF) if ((s.staff[def.id] ?? 0) > 0) staff[def.id] = s.staff[def.id];
+  for (const def of STAFF) if ((s.staff[def.id] ?? 0) > 0) staff[def.id] = s.staff[def.id]!;
   return {
     v: K.summaryV, name, era: s.era, wealth: Math.floor(s.coins),
     mood: Math.round(s.mood), staff, decor: { ...s.decor }, lastSeen: now,
@@ -392,7 +392,7 @@ function pickEvent(rng: Rng): string {
   const total = entries.reduce((a, [, w]) => a + w, 0);
   let roll = rng() * total;
   for (const [id, w] of entries) { roll -= w; if (roll <= 0) return id; }
-  return entries[0][0];
+  return entries[0]?.[0] ?? "";
 }
 
 function fireEvent(s: GameState, now: number, rng: Rng): string {
@@ -445,7 +445,7 @@ export { scanJournal };
 export function applyAction(state: GameState, now: number, action: Action): { state: GameState; result: ActionResult } {
   const s = clone(state);
   const rng: Rng = ((action as { rng?: Rng }).rng) ?? Math.random;
-  const ok = (extra?: ActionResult) => ({ state: scanJournal(s, now), result: { ok: true, ...extra } });
+  const ok = (extra?: Record<string, unknown>) => ({ state: scanJournal(s, now), result: { ok: true, ...extra } });
   const fail = (msg: string) => ({ state: clone(state), result: { ok: false, msg } });
   const spend = (coins: number): boolean => {
     if (s.coins < coins) return false;
@@ -545,7 +545,7 @@ export function applyAction(state: GameState, now: number, action: Action): { st
     }
     case "claimDaily": {
       const today = dayKey(now);
-      if (s.daily.lastClaimDay === today) return fail("The steward has already paid you today.");
+      if (s.daily.lastClaimDay && s.daily.lastClaimDay >= today) return fail("The steward has already paid you today.");
       const yesterday = dayKeyYesterday(now);
       s.daily.streak = s.daily.lastClaimDay === yesterday ? s.daily.streak + 1 : 1;
       s.daily.lastClaimDay = today;

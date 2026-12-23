@@ -228,7 +228,7 @@ describe("BUG#3: actions during an in-flight sync must not be lost", () => {
     let cur = live;
     for (const op of res.reapply) cur = op(cur);
     expect(cur.village.queue.length).toBe(1);
-    expect(cur.village.queue[0].login).toBe("carol");
+    expect(cur.village.queue[0]!.login).toBe("carol");
   });
 
   test("festival rollover: an old-week doc is replaced when a contribution flushes", async () => {
