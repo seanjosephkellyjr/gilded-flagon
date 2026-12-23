@@ -28,7 +28,7 @@ describe("offline-first gameplay (network dead)", () => {
   test("full gameplay sequence works with fetch/gh failing; village actions queue as pending", () => {
     const rng = fixedRng(42);
     let s = createState(T0, rng);
-    s = { ...s, coins: 500_000, lifetime: 500_000, chapterLifetime: 20_000_000 };
+    s = { ...s, coins: 500_000, lifetime: 500_000, chapterLifetime: 200_000_000 };
     s = { ...s, village: { ...s.village, login: "seanjosephkellyjr" } };
 
     // Core loop, zero network:
@@ -36,9 +36,10 @@ describe("offline-first gameplay (network dead)", () => {
     expect(r.result.ok).toBe(true); s = r.state;
     r = applyAction(s, T0, { type: "buyUpgrade", id: "hearth" });
     expect(r.result.ok).toBe(true); s = r.state;
+    const beforeTick = s.coins;
     const t1 = tick(s, T0 + 60_000, { online: true, rng });
     s = t1.state;
-    expect(s.coins).toBeGreaterThan(500_000);
+    expect(s.coins).toBeGreaterThan(beforeTick); // 60s of online income, no timers
     r = applyAction(s, T0 + 60_000, { type: "tap" });
     expect(r.result.ok).toBe(true); s = r.state;
     expect(s.coins).toBeGreaterThan(t1.state.coins);
@@ -50,11 +51,11 @@ describe("offline-first gameplay (network dead)", () => {
     r = applyAction(s, T0 + 60_000, { type: "claimDaily" });
     expect(r.result.ok).toBe(true);
     expect(r.state.gems).toBeGreaterThan(0);
-    expect(renownGain(s)).toBe(4);
+    expect(renownGain(s)).toBe(14);
     r = applyAction(s, T0 + 60_000, { type: "prestige", era: "crossroads" });
     expect(r.result.ok).toBe(true);
     s = r.state;
-    expect(s.renown).toBe(4);
+    expect(s.renown).toBe(14);
 
     // Village actions succeed locally with NO network and queue as pending:
     s = { ...s, coins: 1_000_000, chapterLifetime: 0 };

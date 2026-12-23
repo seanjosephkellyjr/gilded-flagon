@@ -21,6 +21,7 @@ export type UpgradeDef = {
   offlineCapPerLevel?: number; // hours
   tipPerLevel?: number; // flat tap-value bonus
   gemFindPerLevel?: number; // fraction
+  appliesTo?: string[]; // staff ids this upgrade doubles (×2 per level, branch-only)
 };
 
 export type EraDef = {
@@ -63,13 +64,17 @@ export type EventDef = {
 };
 
 export const K = {
-  costGrowth: 1.15, // staff cost = baseCost * 1.15^owned
+  costGrowth: 1.18, // staff cost = baseCost * 1.18^owned
   offlineCapHours: 8,
   moodDriftPerHour: 1, // toward 50
   moodFloor: 50, // drift target
   moodMultBase: 0.5, // mult = 0.5 + mood/200
   tapBase: 1,
   tapCpsShare: 0.05, // tap also pays 5% of one second of cps
+  tapCapShare: 0.1, // a tap never pays more than 10% of the cheapest next purchase
+  eventBountyCapShare: 0.25, // event bounties capped at 25% of the cheapest next purchase
+  prestigeGateMinGain: 10, // a new chapter must bring at least this much Renown...
+  prestigeGateShare: 0.5, // ...or at least 50% of Renown already held
   tipRatePerPatron: 0.2, // passive tip pool per second per patron
   tipOfflineShare: 0.5,
   eventMinMin: 20,
@@ -100,7 +105,7 @@ export const K = {
 };
 
 export const STAFF: StaffDef[] = [
-  { id: "barkeep", name: "Barkeep", cps: 1, baseCost: 15, desc: "Pours. Nods knowingly." },
+  { id: "barkeep", name: "Barkeep", cps: 1, baseCost: 20, desc: "Pours. Nods knowingly." },
   { id: "wench", name: "Serving Wench", cps: 5, baseCost: 100, desc: "Two mugs per hand, a joke for each." },
   { id: "cook", name: "Cook", cps: 25, baseCost: 1100, desc: "The stew has a secret. It is butter." },
   { id: "brewer", name: "Brewer", cps: 120, baseCost: 12000, desc: "Ferments legends." },
@@ -113,16 +118,16 @@ export const STAFF: StaffDef[] = [
 ];
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: "hearth", name: "Hearth", baseCost: 500, growth: 3, max: 10, desc: "Warmth: ×2 income per level, +3 Mood.", moodPerLevel: 3 },
-  { id: "tables", name: "Tables", baseCost: 2500, growth: 3, max: 10, desc: "×2 income per level, +1 patron seat.", patronPerLevel: 1 },
-  { id: "kegs", name: "Kegs", baseCost: 12000, growth: 3, max: 10, desc: "×2 income per level. Ale reserves for days." },
-  { id: "sign", name: "Sign", baseCost: 60000, growth: 3, max: 10, desc: "×2 income per level, +1 tap tip.", tipPerLevel: 1 },
-  { id: "kitchen", name: "Kitchen", baseCost: 300000, growth: 3, max: 10, desc: "×2 income per level. Hot plates, happy wallets." },
-  { id: "bardcircle", name: "Bard's Circle", baseCost: 1.5e6, growth: 3, max: 10, desc: "×2 income per level, +2 Mood.", moodPerLevel: 2 },
-  { id: "guestrooms", name: "Guest Rooms", baseCost: 8e6, growth: 3, max: 8, desc: "×2 income per level, +1h offline cap.", offlineCapPerLevel: 1 },
-  { id: "cellar", name: "Wine Cellar", baseCost: 4e7, growth: 3, max: 10, desc: "×2 income per level. The vintage is you." },
-  { id: "stash", name: "Secret Stash", baseCost: 2e8, growth: 3, max: 10, desc: "×2 income per level, +2% gem find.", gemFindPerLevel: 0.02 },
-  { id: "decor", name: "Decor", baseCost: 50000, growth: 3, max: 10, desc: "×2 income per level, +5 Mood.", moodPerLevel: 5 },
+  { id: "hearth", name: "Hearth", baseCost: 500, growth: 4, max: 10, desc: "+3 Mood per level. A warm room spends freely.", moodPerLevel: 3 },
+  { id: "tables", name: "Tables", baseCost: 2500, growth: 4, max: 10, desc: "+1 patron seat per level — more tips.", patronPerLevel: 1 },
+  { id: "kegs", name: "Kegs", baseCost: 12000, growth: 4, max: 10, desc: "×2 Brewer income per level. Ale reserves for days.", appliesTo: ["brewer"] },
+  { id: "sign", name: "Sign", baseCost: 60000, growth: 4, max: 10, desc: "×2 wave tips per level, +1 flat tip.", tipPerLevel: 1 },
+  { id: "kitchen", name: "Kitchen", baseCost: 300000, growth: 4, max: 10, desc: "×2 Cook and Master Chef income per level.", appliesTo: ["cook", "chef"] },
+  { id: "bardcircle", name: "Bard's Circle", baseCost: 1.5e6, growth: 4, max: 10, desc: "×2 Bard income per level, +2 Mood.", moodPerLevel: 2, appliesTo: ["bard"] },
+  { id: "guestrooms", name: "Guest Rooms", baseCost: 8e6, growth: 4, max: 8, desc: "+1h offline cap per level.", offlineCapPerLevel: 1 },
+  { id: "cellar", name: "Wine Cellar", baseCost: 4e7, growth: 4, max: 10, desc: "×2 Alchemist income per level. The vintage is you.", appliesTo: ["alchemist"] },
+  { id: "stash", name: "Secret Stash", baseCost: 2e8, growth: 4, max: 10, desc: "+2% gem find per level.", gemFindPerLevel: 0.02 },
+  { id: "decor", name: "Decor", baseCost: 50000, growth: 4, max: 10, desc: "+5 Mood per level.", moodPerLevel: 5 },
 ];
 
 export const ERAS: EraDef[] = [
@@ -141,6 +146,7 @@ export const RELICS: RelicDef[] = [
   { id: "whisperer", name: "Flagon Whisperer", desc: "Golden Flagon visits 15% sooner per level.", baseCost: 8, growth: 2, max: 5 },
   { id: "prospector", name: "Prospector's Eye", desc: "+5% gem find chance per level.", baseCost: 6, growth: 1.8, max: 10 },
   { id: "crier", name: "Town Crier", desc: "+2 patrons per level.", baseCost: 4, growth: 1.7, max: 10 },
+  { id: "legacies", name: "Legacies", desc: "+25% all income, forever, per level.", baseCost: 100, growth: 10, max: Number.POSITIVE_INFINITY },
 ];
 
 export const GEM_ITEMS: GemItemDef[] = [
