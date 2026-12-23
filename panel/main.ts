@@ -163,7 +163,7 @@ async function refresh(first = false): Promise<void> {
   app.village = r.village;
   renderStats();
   renderEvent();
-  renderTab();
+  renderTabIfChanged();
   if (first && r.welcome && (r.welcome.coins > 0 || r.welcome.note)) showWelcome(r.welcome);
 }
 
@@ -294,6 +294,26 @@ function renderTabs(): void {
     activeId: app.tab,
     onChange: (id) => { app.tab = id; app.armsPrestige = false; renderTabs(); renderTab(); },
   });
+}
+
+// A full rebuild every poll destroys input focus and churns the DOM. Rebuild
+// the tab only when what it shows has changed, and never while the player is
+// typing in it (deferred to the next beat).
+let lastRenderSig = "";
+function renderTabIfChanged(): void {
+  const s = app.state;
+  if (!s) return;
+  const v = app.village;
+  const sig = app.tab === "village"
+    // tipAmount/pending shift with idle coin ticks: key on what the board shows
+    ? `v|${v ? `${v.fetchedAt}|${v.offline}|${v.taverns.map((t) => `${t.login}:${t.wealth}:${t.rank}`).join(",")}|${v.festival ? v.festival.total : -1}` : "none"}|${s.village.queue.length}|${JSON.stringify(s.settings)}`
+    : `${app.tab}|${JSON.stringify(s)}|${v?.fetchedAt ?? 0}`;
+  if (sig === lastRenderSig) return;
+  const ae = document.activeElement;
+  if (ae && contentBox.contains(ae)
+    && (ae instanceof HTMLInputElement || ae instanceof HTMLTextAreaElement || ae instanceof HTMLSelectElement)) return;
+  lastRenderSig = sig;
+  renderTab();
 }
 
 function renderTab(): void {
@@ -552,14 +572,16 @@ function visitCard(t: VillageView["taverns"][number]): void {
   contentBox.innerHTML = "";
   const stack = el("div", "gf-stack", contentBox);
   const era = ERAS.find((e) => e.id === t.era) ?? ERAS[0]!;
-  mountText(stack, { text: `### Visiting ${t.name}\nAn era of ${era.name.toLowerCase()}. Mood ${Math.round(t.mood)}%, wealth ${fmt(t.wealth)}.` });
+  // Peer names and staff ids are untrusted: plain text mounts, never Markdown.
+  el("div", "gf-row-title", stack).textContent = `Visiting ${t.name}`;
+  el("div", "gf-row-desc", stack).textContent = `An era of ${era.name.toLowerCase()}. Mood ${Math.round(t.mood)}%, wealth ${fmt(t.wealth)}.`;
   const staffNames = Object.entries(t.staff).map(([id, n]) => {
     const def = STAFF.find((x) => x.id === id);
     return `${n}× ${def?.name ?? id}`;
   });
-  if (staffNames.length > 0) mountText(stack, { text: `Behind the bar: ${staffNames.join(", ")}.` });
+  if (staffNames.length > 0) el("div", "gf-muted", stack).textContent = `Behind the bar: ${staffNames.join(", ")}.`;
   const decor = Object.keys(t.decor ?? {}).filter((k) => t.decor[k]);
-  if (decor.length > 0) mountText(stack, { text: `You admire the ${decor.join(", ")}.` });
+  if (decor.length > 0) el("div", "gf-muted", stack).textContent = `You admire the ${decor.join(", ")}.`;
   mountText(stack, { text: "_You leave with a dry throat and a warm heart._" });
   mountButton(stack, { label: "Back to the village", variant: "default", onClick: () => { void doAction({ type: "visit", login: t.login }); app.tab = "village"; renderTabs(); renderTab(); } });
 }
@@ -601,6 +623,7 @@ interface SheetAsset { name: string; file: string; x: number; y: number; w: numb
 let assets: Record<string, SheetAsset> = {};
 const images: Record<string, HTMLImageElement> = {};
 let flagonPos = -40;
+let lastFrameTs = 0;
 let insetTop = 0;
 let insetBottom = 0;
 
@@ -760,9 +783,12 @@ function drawScene(): void {
     drawSprite(ctx, `patron.${PATRON_KINDS[i % PATRON_KINDS.length]}`, x + 4, y - 2, scale, t + i * 700);
   }
 
-  // golden flagon drifts across the top
+  // golden flagon drifts across the top (distance per elapsed time, not per frame)
   if (s.flagon.active) {
-    flagonPos += 1.4;
+    const frameTs = performance.now();
+    const fdt = Math.min(100, lastFrameTs ? frameTs - lastFrameTs : 16.7);
+    lastFrameTs = frameTs;
+    flagonPos += fdt * 0.084;
     if (flagonPos > W + 40) flagonPos = -40;
     const fyRaw = H * 0.18 + Math.sin(t / 400) * 6;
     const fy = Math.min(Math.max(fyRaw, 12 + insetTop), H - 12 - insetBottom);
@@ -773,6 +799,7 @@ function drawScene(): void {
     drawSprite(ctx, "flagon", flagonPos, fy + 10, scale, t);
   } else {
     flagonPos = -40;
+    lastFrameTs = 0;
   }
 
   // floating coin text

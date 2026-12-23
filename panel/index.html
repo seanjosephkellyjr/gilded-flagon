@@ -6,7 +6,7 @@
 <title>The Gilded Flagon</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
+  html, body { margin: 0; padding: 0; overscroll-behavior: none; }
   body {
     font-family: var(--font-sans, system-ui, sans-serif);
     color: var(--foreground);
@@ -16,7 +16,8 @@
   .gf-root {
     display: flex; flex-direction: column; gap: .6rem;
     padding: .6rem; max-width: 860px; margin: 0 auto;
-    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    min-height: 100dvh;
   }
   .gf-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .5rem; }
   .gf-stat {
@@ -40,7 +41,7 @@
   .gf-row-title { font-weight: 600; }
   .gf-row-desc { font-size: .8rem; color: var(--muted-foreground); }
   .gf-row-side { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; }
-  .gf-row-side > button { min-height: 44px; }
+  .gf-row-side > button, .gf-row-side input { min-height: 44px; }
   .gf-muted { color: var(--muted-foreground); font-size: .8rem; }
   .gf-hint { color: var(--muted-foreground); font-size: .8rem; text-align: center; margin-top: .4rem; }
   .gf-modal {
@@ -59,7 +60,7 @@
     padding: .5rem .9rem; border-radius: 10px; font-size: .85rem;
     pointer-events: none; z-index: 60; max-width: 90vw;
   }
-  canvas { image-rendering: pixelated; }
+  canvas { image-rendering: pixelated; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 </style>
 </head>
 <body>
